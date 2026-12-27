@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Twiggy Genie</title>
+  <link rel="stylesheet" href="/ui/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-name">TWIGGY GENIE</span>
+        <span id="status-badge" class="badge badge-muted">[IDLE]</span>
+      </div>
+      <div id="user-summary" class="user-summary hidden">
+        <span id="profile-text" class="muted"></span>
+        <button id="logout-btn" class="btn btn-sm" type="button">Log out</button>
+      </div>
+    </header>
+
+    <main id="auth-view" class="auth-panel">
+      <div class="card auth-card">
+        <div class="tabs">
+          <button id="tab-login" class="tab active" type="button">Log in</button>
+          <button id="tab-signup" class="tab" type="button">Sign up</button>
+        </div>
+        <form id="auth-form" class="form-stack">
+          <label class="field">
+            <span>Email</span>
+            <input id="auth-email" type="email" required placeholder="user@example.com" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="auth-password" type="password" required minlength="6" placeholder="min 6 chars" />
+          </label>
+          <div id="signup-fields" class="form-stack hidden">
+            <div class="row-2">
+              <label class="field">
+                <span>City</span>
+                <select id="auth-city">
+                  <option value="Bengaluru">Bengaluru</option>
+                  <option value="Mumbai">Mumbai</option>
+                  <option value="Delhi">Delhi</option>
+                  <option value="Hyderabad">Hyderabad</option>
+                  <option value="Chennai">Chennai</option>
+                  <option value="Pune">Pune</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Diet</span>
+                <select id="auth-diet">
+                  <option value="veg">veg</option>
+                  <option value="jain">jain</option>
+                  <option value="eggetarian">eggetarian</option>
+                  <option value="nonveg">nonveg</option>
+                </select>
+              </label>
+            </div>
+            <div class="row-2">
+              <label class="field">
+                <span>Allergens (comma-separated)</span>
+                <input id="auth-allergens" type="text" placeholder="peanut, dairy" />
+              </label>
+              <label class="field">
+                <span>Default budget (INR)</span>
+                <input id="auth-budget" type="number" min="50" max="50000" value="500" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Address (optional)</span>
+              <input id="auth-address" type="text" placeholder="Street, area" />
+            </label>
+          </div>
+          <div id="auth-error" class="alert alert-error hidden"></div>
+          <button id="auth-submit" class="btn btn-primary" type="submit">Log in</button>
+        </form>
+      </div>
+    </main>
+
+    <main id="workspace-view" class="workspace hidden">
+      <section class="pane chat-pane">
+        <div class="pane-header">
+          <span class="pane-title">CHAT</span>
+          <button id="new-chat-btn" class="btn btn-sm" type="button">Reset</button>
+        </div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <form id="chat-form" class="chat-composer">
+          <input
+            id="chat-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Ask Genie to find food, edit cart, preview, or track an order..."
+          />
+          <button id="chat-send" class="btn btn-primary" type="submit">Send</button>
+        </form>
+      </section>
+
+      <aside class="sidebar">
+        <section class="card side-card">
+          <div class="pane-header">
+            <span class="pane-title">CART</span>
+            <button id="clear-cart-btn" class="btn btn-sm" type="button">Clear</button>
+          </div>
+          <div id="cart-content" class="cart-content muted">Cart is empty.</div>
+        </section>
+
+        <section class="card side-card">
+          <div class="pane-header">
+            <button id="trace-toggle" class="collapse-btn" type="button">
+              <span class="pane-title">TOOL TRACE</span>
+              <span id="trace-count" class="badge badge-muted">0</span>
+              <span id="trace-arrow" class="muted">[-]</span>
+            </button>
+          </div>
+          <div id="trace-list" class="trace-list"></div>
+        </section>
+
+        <section class="card side-card">
+          <div class="pane-header">
+            <span class="pane-title">ORDERS</span>
+            <button id="refresh-orders-btn" class="btn btn-sm" type="button">Sync</button>
+          </div>
+          <div id="orders-list" class="orders-list muted">No orders yet.</div>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <script type="module" src="/ui/app.js"></script>
+</body>
+</html>

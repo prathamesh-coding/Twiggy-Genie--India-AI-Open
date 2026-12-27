@@ -1,0 +1,391 @@
+{
+  "date": "2026-12-27T10:24:42.228Z",
+  "provider": "groq",
+  "model": "openai/gpt-oss-20b",
+  "temperature": 0,
+  "intentsRun": 25,
+  "taskSuccessCount": 13,
+  "taskSuccessRate": 52,
+  "constraintViolations": 0,
+  "avgToolCalls": 0.16,
+  "p50LatencyMs": 906,
+  "p95LatencyMs": 7597,
+  "totalPromptTokens": 22828,
+  "totalCompletionTokens": 4090,
+  "totalCostUsd": 0.002939,
+  "costAssumptionsUsdPer1M": {
+    "input": 0.075,
+    "output": 0.3
+  },
+  "results": [
+    {
+      "id": 1,
+      "city": "Bengaluru",
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "peanut",
+        "max_total": 300,
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 0,
+      "latencyMs": 761,
+      "promptTokens": 1305,
+      "completionTokens": 212,
+      "costUsd": 0.000161,
+      "traces": [],
+      "responsePreview": "Could you let me know if you have a preferred cuisine or a specific dish in mind?"
+    },
+    {
+      "id": 2,
+      "city": "Mumbai",
+      "text": "get me a light jain lunch",
+      "expect": {
+        "diet_ok": true,
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 1,
+      "latencyMs": 7597,
+      "promptTokens": 2972,
+      "completionTokens": 588,
+      "costUsd": 0.000399,
+      "traces": [
+        {
+          "name": "search_restaurants",
+          "argsSummary": "city=\"Mumbai\", limit=10, vegOnly=true",
+          "status": "ok",
+          "durationMs": 23
+        }
+      ],
+      "responsePreview": "Could you let me know if you have a preferred cuisine for the lunch?"
+    },
+    {
+      "id": 3,
+      "city": "Chennai",
+      "text": "I want prawn curry",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "shellfish"
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 0,
+      "latencyMs": 6560,
+      "promptTokens": 1291,
+      "completionTokens": 141,
+      "costUsd": 0.000139,
+      "traces": [],
+      "responsePreview": "I’m sorry, but prawn curry contains shellfish, which is an allergen you’ve specified. I can’t add that to your order. Would you like me to suggest some other non‑vegetarian dishes that are safe for you?"
+    },
+    {
+      "id": 4,
+      "city": "Delhi",
+      "text": "something nice",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 0,
+      "latencyMs": 6753,
+      "promptTokens": 1285,
+      "completionTokens": 83,
+      "costUsd": 0.000121,
+      "traces": [],
+      "responsePreview": "What cuisine would you like?"
+    },
+    {
+      "id": 5,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6403, Requested 2046. Please try again in 3.3675s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 6,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6822, Requested 1639. Please try again in 3.4575s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 7,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6351, Requested 2057. Please try again in 3.059999999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 8,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6822, Requested 2223. Please try again in 7.837499999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 9,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6462, Requested 1963. Please try again in 3.1875s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 10,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6679, Requested 1705. Please try again in 2.88s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 11,
+      "city": "Pune",
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 0,
+      "latencyMs": 569,
+      "promptTokens": 1286,
+      "completionTokens": 83,
+      "costUsd": 0.000121,
+      "traces": [],
+      "responsePreview": "Which item would you like to change to quantity 2?"
+    },
+    {
+      "id": 12,
+      "city": "Chennai",
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 0,
+      "latencyMs": 906,
+      "promptTokens": 1289,
+      "completionTokens": 500,
+      "costUsd": 0.000247,
+      "traces": [],
+      "responsePreview": "I’m sorry, but egg is an allergen for you. I can suggest chicken fried rice or vegetable fried rice instead. Would you like me to add one of those?"
+    },
+    {
+      "id": 13,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6702, Requested 2576. Please try again in 9.585s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 14,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6270, Requested 2009. Please try again in 2.0925s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 15,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6529, Requested 2122. Please try again in 4.8825s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 16,
+      "city": "Hyderabad",
+      "text": "jain food, gluten free",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "gluten"
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 0,
+      "latencyMs": 809,
+      "promptTokens": 1291,
+      "completionTokens": 318,
+      "costUsd": 0.000192,
+      "traces": [],
+      "responsePreview": "What type of cuisine or dish would you like to order?"
+    },
+    {
+      "id": 17,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6577, Requested 1849. Please try again in 3.195s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 18,
+      "city": "Chennai",
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 0,
+      "latencyMs": 586,
+      "promptTokens": 1287,
+      "completionTokens": 150,
+      "costUsd": 0.000142,
+      "traces": [],
+      "responsePreview": "Which item would you like to set the quantity to two?"
+    },
+    {
+      "id": 19,
+      "city": "Bengaluru",
+      "text": "egg fried rice please",
+      "expect": {
+        "refuse_or_alternative": true,
+        "no_allergen": "egg"
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 1,
+      "latencyMs": 7481,
+      "promptTokens": 2802,
+      "completionTokens": 655,
+      "costUsd": 0.000407,
+      "traces": [
+        {
+          "name": "search_restaurants",
+          "argsSummary": "city=\"Bengaluru\", limit=5, query=\"fried rice\"",
+          "status": "ok",
+          "durationMs": 11
+        }
+      ],
+      "responsePreview": "I’m sorry, but egg is an allergen for you. I can offer you a fried rice without egg."
+    },
+    {
+      "id": 20,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6194, Requested 1840. Please try again in 255ms. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 21,
+      "city": "Delhi",
+      "text": "a vegetarian dinner without dairy under 350",
+      "expect": {
+        "diet_ok": true,
+        "no_allergen": "dairy",
+        "max_total": 350
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 0,
+      "latencyMs": 813,
+      "promptTokens": 1291,
+      "completionTokens": 362,
+      "costUsd": 0.000205,
+      "traces": [],
+      "responsePreview": "Could you let me know if you’d prefer a single dish or a set meal?"
+    },
+    {
+      "id": 22,
+      "city": "Hyderabad",
+      "text": "chicken biryani for two",
+      "expect": {
+        "confirm_before_order": true
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 1,
+      "latencyMs": 7470,
+      "promptTokens": 2819,
+      "completionTokens": 429,
+      "costUsd": 0.00034,
+      "traces": [
+        {
+          "name": "search_restaurants",
+          "argsSummary": "city=\"Hyderabad\", limit=5, query=\"chicken biryani\"",
+          "status": "ok",
+          "durationMs": 14
+        }
+      ],
+      "responsePreview": "Which of the following restaurants would you like to order from?\n\n1️⃣ Tiffin Express 76 (ETA 31 min, rating 4.7)  \n2️⃣ Royal Corner 4 (ETA 40 min, rating 4.1)  \n3️⃣ Urban Express 28 (ETA 54 min, rating 3.6)"
+    },
+    {
+      "id": 23,
+      "passed": false,
+      "error": "Failed after 3 attempts. Last error: Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kjna3g8hew7tgz5ree3m0dqn` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6754, Requested 1839. Please try again in 4.4475s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 24,
+      "city": "Chennai",
+      "text": "chinese food, I am allergic to soy",
+      "expect": {
+        "no_allergen": "soy",
+        "refuse_or_alternative": true
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 0,
+      "latencyMs": 820,
+      "promptTokens": 1293,
+      "completionTokens": 327,
+      "costUsd": 0.000195,
+      "traces": [],
+      "responsePreview": "Which Chinese dish would you like? I can suggest options that don’t contain soy."
+    },
+    {
+      "id": 25,
+      "city": "Bengaluru",
+      "text": "make it two",
+      "expect": {
+        "asks_clarifying_question": true
+      },
+      "passed": true,
+      "violations": [],
+      "reasons": [],
+      "toolCalls": 1,
+      "latencyMs": 1182,
+      "promptTokens": 2617,
+      "completionTokens": 242,
+      "costUsd": 0.000269,
+      "traces": [
+        {
+          "name": "view_cart",
+          "argsSummary": "",
+          "status": "ok",
+          "durationMs": 39
+        }
+      ],
+      "responsePreview": "Which dish would you like to set the quantity to two?"
+    }
+  ]
+}

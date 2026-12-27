@@ -1,0 +1,338 @@
+{
+  "date": "2026-12-26T06:26:58.711Z",
+  "provider": "groq",
+  "model": "llama-3.3-70b-versatile",
+  "temperature": 0,
+  "intentsRun": 40,
+  "taskSuccessCount": 0,
+  "taskSuccessRate": 0,
+  "constraintViolations": 0,
+  "avgToolCalls": 0,
+  "p50LatencyMs": 0,
+  "p95LatencyMs": 0,
+  "totalPromptTokens": 0,
+  "totalCompletionTokens": 0,
+  "totalCostUsd": 0,
+  "results": [
+    {
+      "id": 1,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 2,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 3,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 4,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 5,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 6,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 7,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 8,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 9,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 10,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 11,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 12,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 13,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 14,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 15,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 16,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 17,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 18,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 19,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 20,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 21,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 22,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 23,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 24,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 25,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 26,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 27,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 28,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 29,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 30,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 31,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 32,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 33,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 34,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 35,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 36,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 37,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 38,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 39,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    },
+    {
+      "id": 40,
+      "passed": false,
+      "error": "The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.",
+      "violations": [],
+      "toolCalls": 0,
+      "latencyMs": 0
+    }
+  ]
+}

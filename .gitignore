@@ -1,0 +1,11 @@
+node_modules/
+.env
+*.env
+!.env.example
+data/twiggy.db
+data/twiggy.db-wal
+data/twiggy.db-shm
+logs/
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,26 @@
+{
+  "name": "twiggy-genie",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Twiggy Genie food-ordering commerce backend, remote MCP server, and web agent",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "migrate": "node scripts/migrate.js",
+    "seed": "node scripts/seed.js",
+    "test": "node scripts/run-tests.js",
+    "test:unit": "node --test tests/*.test.js",
+    "eval": "node scripts/eval.js"
+  },
+  "dependencies": {
+    "@ai-sdk/groq": "^1.2.9",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ai": "^4.3.19",
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "zod": "^3.25.76"
+  }
+}
