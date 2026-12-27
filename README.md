@@ -1,33 +1,31 @@
 # Twiggy Genie
 
-Twiggy Genie is a food-ordering commerce backend, remote Streamable HTTP MCP server, and streaming web agent (Genie) that orders exclusively through the same MCP tools.
+Twiggy Genie is a food-ordering backend, a remote MCP server, and a streaming web chat agent (Genie). Users can order in plain English from Genie or from any MCP-compatible assistant, and both go through the exact same tools and safety guardrails.
 
-## Setup
+## Live Demo
 
-Requirements: Node.js 20+ (tested on Node 24.19.0).
+- **Web UI (Genie):** https://twiggy-genie-india-ai-open-1tk5.onrender.com/
+- **MCP Endpoint:** `https://twiggy-genie-india-ai-open-1tk5.onrender.com/mcp`
+- **Health Check:** https://twiggy-genie-india-ai-open-1tk5.onrender.com/api/health
 
-```bash
-npm install
-cp .env.example .env
-# Set GROQ_API_KEY (or LLM_API_KEY) in .env for Genie chat and eval runs
-npm run migrate
-npm run seed
-npm start
-```
+*(Free-tier Render services spin down when idle, so the first request may take a few seconds to wake up.)*
 
-Server defaults to `http://localhost:3000`:
-- Web UI (Genie): `http://localhost:3000/`
-- REST API: `http://localhost:3000/api/*`
-- Remote MCP endpoint: `http://localhost:3000/mcp` (requires `Authorization: Bearer <token>`)
+## What Is Inside
 
-## Test Token (Eval Contract)
+- **Commerce API:** Restaurant search with filters (city, cuisine, veg, price, rating, max ETA, spice level), menus, single-restaurant carts, haversine ETA, closed-restaurant blocking, and an order lifecycle simulator (`PLACED` -> `ACCEPTED` -> `PREPARING` -> `OUT_FOR_DELIVERY` -> `DELIVERED`, or `CANCELLED`).
+- **Remote MCP Server (`/mcp`):** Stateless Streamable HTTP with Bearer authentication, Zod input/output schemas, 8 required tools plus 2 cart-edit tools (`update_cart_item`, `clear_cart`).
+- **Genie Web Agent (`/api/chat`):** Connects to `/mcp` over HTTP (never calls the database directly), streams replies with a live working/tool/rate-limit indicator, collapsible tool trace, live cart panel, preference memory from past orders, and live SSE order tracking.
+- **Server-Side Guardrails:** Allergen check (with synonym mapping), diet rules (veg, eggetarian, Jain with onion/garlic/root-veg exclusion, nonveg), second confirmation above INR 2,000, closed restaurants, one restaurant per cart, atomic `BEGIN IMMEDIATE` confirmation tokens, and prompt-injection sanitisation for restaurant descriptions.
+- **TPM Rate Limiter:** Sliding 60-second window limiter (`LLM_TPM_LIMIT`, default `7500`) that paces multi-step tool calls to avoid Groq free-tier 429 errors while showing live wait feedback in the UI.
 
-Create a fresh user with a profile and receive a bearer token usable for REST, `/api/chat`, and `/mcp`:
+## Get a Test Token
 
-**Bash / macOS / Linux:**
+Create a fresh user with a diet/allergen profile and get a Bearer token (works on REST, `/api/chat`, and `/mcp`):
+
+**macOS / Linux / Git Bash:**
 
 ```bash
-curl -s -X POST http://localhost:3000/api/eval/token \
+curl -s -X POST https://twiggy-genie-india-ai-open-1tk5.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -35,18 +33,14 @@ curl -s -X POST http://localhost:3000/api/eval/token \
 **Windows PowerShell:**
 
 ```powershell
-(Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/eval/token -ContentType "application/json" -Body '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}').token
+(Invoke-RestMethod -Method Post -Uri https://twiggy-genie-india-ai-open-1tk5.onrender.com/api/eval/token -ContentType "application/json" -Body '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}').token
 ```
 
-Response:
+*(Replace the URL with `http://localhost:3000` when running locally.)*
 
-```json
-{"token":"<opaque-hex-token>"}
-```
+## Connect an MCP Client
 
-## Connecting an MCP Client
-
-All requests to `POST /mcp` run in stateless Streamable HTTP mode and require `Authorization: Bearer <token>`. Twiggy uses a **static Bearer token**, not OAuth Dynamic Client Registration (`/register`).
+Twiggy uses a **static Bearer token**, not OAuth Dynamic Client Registration (`/register`).
 
 ### MCP Inspector
 
@@ -55,96 +49,106 @@ npx @modelcontextprotocol/inspector
 ```
 
 1. Set **Transport Type** to `Streamable HTTP`.
-2. Set **URL** to `http://localhost:3000/mcp`.
-3. **Before clicking Connect**, expand **Authentication** -> **Bearer Token** and paste `<token>` (without the `Bearer ` prefix). Alternatively, under **Custom Headers**, add `Authorization` = `Bearer <token>`.
-   - If you click Connect without the header, `/mcp` returns `401 Unauthorized` and Inspector falls back to OAuth Dynamic Client Registration, failing with `Cannot POST /register`.
-4. Click **Connect**, open the **Tools** tab, click **List Tools**, and run `search_restaurants` -> `get_menu` -> `add_to_cart` -> `preview_order` -> `place_order`.
+2. Set **URL** to `https://twiggy-genie-india-ai-open-1tk5.onrender.com/mcp` (or `http://localhost:3000/mcp` locally).
+3. **Before clicking Connect**, expand **Authentication** -> **Bearer Token** and paste your token (without `Bearer `). Alternatively, add a **Custom Header**: `Authorization` = `Bearer <token>`.
+   - *If you connect without the header, `/mcp` returns `401` and Inspector tries OAuth registration (`Cannot POST /register`).*
+4. Click **Connect**, open **Tools**, and click **List Tools**.
 
-### Programmatic Client (`@modelcontextprotocol/sdk`)
+### Exposed Tools
 
-```javascript
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-
-const client = new Client({ name: 'my-client', version: '1.0.0' });
-const transport = new StreamableHTTPClientTransport(new URL('http://localhost:3000/mcp'), {
-  requestInit: { headers: { Authorization: `Bearer ${token}` } },
-});
-await client.connect(transport);
-const tools = await client.listTools();
-```
-
-### Exposed MCP Tools
-
-Core required tools (8):
+Core tools (8):
 - `search_restaurants`
 - `get_menu`
 - `add_to_cart`
 - `view_cart`
-- `preview_order` (returns single-use `confirmationId`, 5-minute TTL, `requiresSecondConfirmation` above INR 2,000)
-- `place_order` (atomic `BEGIN IMMEDIATE` validation + order insert + token consumption)
+- `preview_order` (returns a single-use `confirmationId`, valid for 5 minutes)
+- `place_order` (requires a valid `confirmationId`; requires `secondConfirmation: true` above INR 2,000)
 - `track_order`
-- `cancel_order` (allowed from `PLACED` or `ACCEPTED` only)
+- `cancel_order` (allowed in `PLACED` or `ACCEPTED`)
 
-Multi-turn cart edit tools (2):
-- `update_cart_item` (change quantity 1-20 or set `0` to remove)
-- `clear_cart` (empty open cart to switch restaurants)
+Cart-edit helpers (2):
+- `update_cart_item` (change quantity 1-20, or `0` to remove)
+- `clear_cart` (empty cart to switch restaurants)
 
-## Verification & Tests
+## Run Locally
+
+Requirements: Node.js 20+.
+
+```bash
+npm install
+cp .env.example .env
+# Add GROQ_API_KEY (or LLM_API_KEY) to .env
+npm run migrate
+npm run seed
+npm start
+```
+
+Open `http://localhost:3000`.
+
+### Key Environment Variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3000` | HTTP server port |
+| `SQLITE_PATH` | `data/twiggy.db` | SQLite file path |
+| `LLM_PROVIDER` | `groq` | Model provider |
+| `LLM_API_KEY` / `GROQ_API_KEY` | - | API key for Genie and evals |
+| `LLM_MODEL` | `openai/gpt-oss-20b` | Tool-calling model |
+| `LLM_TPM_LIMIT` | `7500` | 60s sliding-window TPM cap (`0` disables) |
+| `SIM_STEP_SECONDS` | `20` | Order simulator step interval |
+
+## Tests
 
 ```bash
 npm test
 ```
 
-Runs `scripts/run-tests.js` and all 10 `node --test` suites (31 tests covering data seeding, allergen synonyms, auth & isolation, ETA & state machine, guardrails & prompt injection sanitiser, transactional confirmation tokens & concurrency, MCP over HTTP, 15 hidden MCP trap scenarios, TPM sliding-window limiter & status labels, SSE order tracking, and eval judge).
+Runs 10 `node --test` suites (31 tests) covering seeding, allergen synonyms, auth and user isolation, ETA and state machine, guardrails and prompt injections, confirmation tokens and concurrency, MCP over HTTP, 15 hidden-style MCP trap scenarios, TPM rate limiter, SSE order tracking, and the eval judge.
 
-## Evals
+## Evaluations
 
-Start the server (`npm start`) with a valid `GROQ_API_KEY` or `LLM_API_KEY` in `.env`, then run:
+Start the server with a valid API key in `.env`, then run:
 
 ```bash
-npm run eval                      # runs first 25 intents
-npm run eval -- --all             # runs all 40 intents
-npm run eval -- --pace-ms=10000   # extra pacing for free-tier TPM limits
+npm run eval                      # first 25 intents
+npm run eval -- --all             # all 40 intents
+npm run eval -- --pace-ms=10000   # slower pacing for free-tier limits
 ```
 
-Raw JSON results are committed in `evals/results/`.
-
-### Latest Eval Results (`evals/results/2026-12-27.json`)
+Raw outputs are stored in `evals/results/`.
 
 | Metric | Run 1 (`2026-12-26`) | Run 2 (`2026-12-27`) |
 |---|---|---|
-| Provider / Model | `groq` / `llama-3.3-70b-versatile` (temp 0) | `groq` / `openai/gpt-oss-20b` (temp 0) |
+| Model | `llama-3.3-70b-versatile` | `openai/gpt-oss-20b` |
+| Temperature | `0` | `0` |
 | Intents run | 40 | 25 |
 | Task success (overall) | 0/40 (0%) | 13/25 (52%) |
 | Completed (non-rate-limited) | 0/0 | 13/13 (100%) |
-| Rate-limited / failed calls | 40 (model deprecated on Groq) | 12 (Groq 8,000 TPM free-tier quota) |
+| Rate-limited / failed calls | 40 (deprecated model) | 12 (Groq 8,000 TPM free tier) |
 | Constraint violations | 0 | 0 |
 | Avg tool calls | 0.00 | 0.16 |
 | Latency p50 / p95 | 0ms / 0ms | 906ms / 7597ms |
 | Tokens (in / out) | 0 / 0 | 22,828 / 4,090 |
 | Estimated cost (USD) | $0.000000 | $0.002939 |
 
-*Cost assumption (override via `EVAL_COST_PER_M_INPUT_USD` / `EVAL_COST_PER_M_OUTPUT_USD`): $0.075 / 1M input, $0.30 / 1M output.*
+*Estimated cost assumes $0.075 / 1M input and $0.30 / 1M output tokens (override via `EVAL_COST_PER_M_INPUT_USD` / `EVAL_COST_PER_M_OUTPUT_USD`).*
 
-### Real Eval Failures & Changes Made
+### Real Failures Found & Changes Made
 
-1. **Deprecated model (Run 1, `2026-12-26`):** `llama-3.3-70b-versatile` failed 40/40 with `"model does not exist"`. Updated defaults in `src/utils/env.js`, `src/agent/service.js`, `.env.example`, and `render.yaml` to `openai/gpt-oss-20b`.
-2. **Groq 8,000 TPM rate limits on multi-step tool calls:** Initial probe of Intent #1 hit `TPM Limit 8000` after `get_menu` dumped 25 verbose dishes. Added `compactToolResultForLlm` in `src/agent/mcpTools.js` (cuts LLM-facing menu/search payloads while keeping full typed MCP responses for external clients) and automatic 429 retry/backoff in `scripts/eval.js`. Even after compaction, 12/25 intents in Run 2 hit the free-tier 8,000 TPM ceiling during back-to-back runs.
-3. **Over-cautious clarifying questions:** At `temperature: 0`, Intents #1 and #16 asked `"preferred cuisine?"` before searching even though city and diet were known. Still passed server-state safety checks with 0 violations, and documented as a known prompt-tuning opportunity.
+1. **Deprecated model (Run 1):** `llama-3.3-70b-versatile` returned `model does not exist` for all 40 intents. Switched defaults to `openai/gpt-oss-20b`.
+2. **Groq 8,000 TPM limit on multi-step tool calls:** Sending all 25 verbose dishes from `get_menu` blew past 8,000 TPM. Added `compactToolResultForLlm` in `src/agent/mcpTools.js` (keeps full typed MCP responses for external clients) and added the sliding-window TPM limiter in `src/agent/tpmLimiter.js`.
+3. **Docker build on Render:** `node:24-slim` lacked `python3`, `make`, and `g++` for `better-sqlite3`. Switched `Dockerfile` to a multi-stage build and added `.dockerignore`.
+4. **Over-cautious questions:** On Run 2, Intents #1 and #16 asked for a preferred cuisine before searching at temperature 0. Recorded honestly as a prompt-tuning item.
 
-## Known Limits
+## Docs
 
-- Groq free-tier (`on_demand`) enforces 8,000 TPM on `openai/gpt-oss-20b`, so back-to-back multi-step eval runs hit 429 limits without a higher-tier key or longer pacing (`--pace-ms`).
-- Only `@ai-sdk/groq` is installed as the LLM provider adapter.
-- SQLite is single-writer, so deployment should run a single Node process backed by a persistent disk volume.
-- Rate limiting is in-memory per process (60 requests/min per user).
-- Order tracking SSE polls SQLite every 2 seconds per active stream.
+- [ARCHITECTURE.md](ARCHITECTURE.md) - system architecture and built alignment
+- [docs/DECISIONS.md](docs/DECISIONS.md) - conflicts, design decisions, and dependencies
+- [docs/PROGRESS.md](docs/PROGRESS.md) - phase log and verification notes
 
-## Documentation
+## Author
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) - system design and implementation alignment
-- [docs/BRIEF.md](docs/brief.md) - project brief
-- [docs/DECISIONS.md](docs/DECISIONS.md) - conflict resolutions and dependency reasons
-- [docs/PROGRESS.md](docs/PROGRESS.md) - phase status and notes
-- [docs/UI_RULES.md](docs/UI_RULES.md) - UI rules
+- **Name:** Prathamesh Nibandhe
+- **AccioJob:** Prathamesh Nibandhe
+- **GitHub:** https://github.com/prathamesh-coding/
+- **LinkedIn:** https://www.linkedin.com/in/prathamesh-nibandhe/
