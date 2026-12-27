@@ -30,21 +30,25 @@ export function extractSessionToken(req) {
 }
 
 export function requireAuth(authService, { bearerOnly = false } = {}) {
-  return (req, res, next) => {
-    const rawToken = bearerOnly ? extractBearerToken(req) : extractSessionToken(req);
-    const session = authService.authenticateToken(rawToken);
-    if (!session) {
-      return res.status(401).json({
-        error: new AppError(
-          ERROR_CODES.UNAUTHORIZED,
-          'Missing or invalid bearer token.',
-          { httpStatus: 401 }
-        ).toJSON(),
-      });
+  return async (req, res, next) => {
+    try {
+      const rawToken = bearerOnly ? extractBearerToken(req) : extractSessionToken(req);
+      const session = await authService.authenticateToken(rawToken);
+      if (!session) {
+        return res.status(401).json({
+          error: new AppError(
+            ERROR_CODES.UNAUTHORIZED,
+            'Missing or invalid bearer token.',
+            { httpStatus: 401 }
+          ).toJSON(),
+        });
+      }
+      req.auth = session;
+      req.bearerToken = rawToken;
+      next();
+    } catch (err) {
+      next(err);
     }
-    req.auth = session;
-    req.bearerToken = rawToken;
-    next();
   };
 }
 

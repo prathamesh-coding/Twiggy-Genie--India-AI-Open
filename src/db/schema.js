@@ -5,8 +5,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   city TEXT NOT NULL,
   address_text TEXT NOT NULL DEFAULT '',
-  lat REAL,
-  lng REAL,
+  lat DOUBLE PRECISION,
+  lng DOUBLE PRECISION,
   diet TEXT NOT NULL CHECK (diet IN ('veg', 'eggetarian', 'jain', 'nonveg')),
   allergens_json TEXT NOT NULL DEFAULT '[]',
   default_budget_paise INTEGER NOT NULL DEFAULT 100000,
@@ -28,9 +28,9 @@ CREATE TABLE IF NOT EXISTS restaurants (
   city TEXT NOT NULL,
   cuisine TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
-  lat REAL NOT NULL,
-  lng REAL NOT NULL,
-  rating REAL NOT NULL,
+  lat DOUBLE PRECISION NOT NULL,
+  lng DOUBLE PRECISION NOT NULL,
+  rating DOUBLE PRECISION NOT NULL,
   open_start TEXT NOT NULL,
   open_end TEXT NOT NULL,
   is_open INTEGER NOT NULL CHECK (is_open IN (0, 1)),
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS dishes (
   allergens_json TEXT NOT NULL DEFAULT '[]',
   price_paise INTEGER NOT NULL CHECK (price_paise >= 0),
   prep_minutes INTEGER NOT NULL CHECK (prep_minutes >= 0),
-  rating REAL NOT NULL
+  rating DOUBLE PRECISION NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_dishes_restaurant ON dishes(restaurant_id);
@@ -87,7 +87,8 @@ CREATE TABLE IF NOT EXISTS confirmation_tokens (
   requires_second_confirmation INTEGER NOT NULL DEFAULT 0 CHECK (requires_second_confirmation IN (0, 1)),
   expires_at TEXT NOT NULL,
   consumed_at TEXT,
-  order_id TEXT
+  order_id TEXT,
+  created_at TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_confirmation_tokens_user_cart ON confirmation_tokens(user_id, cart_id);
@@ -127,4 +128,8 @@ CREATE TABLE IF NOT EXISTS order_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_order_events_order ON order_events(order_id, created_at);
+`;
+
+export const MIGRATIONS_PG_SQL = `
+ALTER TABLE confirmation_tokens ADD COLUMN IF NOT EXISTS created_at TEXT NOT NULL DEFAULT '';
 `;

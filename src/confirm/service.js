@@ -32,30 +32,31 @@ export function createConfirmService(
   const confirmTtlSec = ttlSeconds ?? cfg.confirmationTtlSeconds;
   const thresholdPaise = secondConfirmationThresholdPaise ?? cfg.secondConfirmationThresholdPaise;
 
-  const insertTokenStmt = db.prepare(`
+  const INSERT_TOKEN_SQL = `
     INSERT INTO confirmation_tokens
-      (id, user_id, cart_id, cart_hash, total_paise, eta_minutes, requires_second_confirmation, expires_at, consumed_at, order_id)
+      (id, user_id, cart_id, cart_hash, total_paise, eta_minutes, requires_second_confirmation, expires_at, consumed_at, order_id, created_at)
     VALUES
-      (@id, @user_id, @cart_id, @cart_hash, @total_paise, @eta_minutes, @requires_second_confirmation, @expires_at, NULL, NULL)
-  `);
+      (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
+  `;
 
-  function createConfirmation({ userId, cartId, items, totalPaise, etaMinutes }) {
+  async function createConfirmation({ userId, cartId, items, totalPaise, etaMinutes }) {
     const now = clock();
     const cartHash = computeCartHash(items, totalPaise);
     const budgetCheck = checkBudget(totalPaise, thresholdPaise);
     const id = `cnf_${crypto.randomUUID()}`;
     const expiresAt = new Date(now.getTime() + confirmTtlSec * 1000).toISOString();
 
-    insertTokenStmt.run({
+    await db.run(INSERT_TOKEN_SQL, [
       id,
-      user_id: userId,
-      cart_id: cartId,
-      cart_hash: cartHash,
-      total_paise: Number(totalPaise),
-      eta_minutes: Number(etaMinutes || 0),
-      requires_second_confirmation: budgetCheck.requiresSecondConfirmation ? 1 : 0,
-      expires_at: expiresAt,
-    });
+      userId,
+      cartId,
+      cartHash,
+      Number(totalPaise),
+      Number(etaMinutes || 0),
+      budgetCheck.requiresSecondConfirmation ? 1 : 0,
+      expiresAt,
+      now.toISOString(),
+    ]);
 
     return {
       confirmationId: id,
@@ -70,16 +71,19 @@ export function createConfirmService(
   }
 
   /**
-   * Must be called inside a BEGIN IMMEDIATE transaction.
+   * Must be called inside a transaction. Uses FOR UPDATE on Postgres (and BEGIN IMMEDIATE on SQLite).
    */
-  function validateTokenInTx({
-    confirmationId,
-    userId,
-    currentCart,
-    currentItems,
-    currentTotalPaise,
-    secondConfirmation = false,
-  }) {
+  async function validateTokenInTx(
+    tx,
+    {
+      confirmationId,
+      userId,
+      currentCart,
+      currentItems,
+      currentTotalPaise,
+      secondConfirmation = false,
+    }
+  ) {
     if (!confirmationId) {
       throw new AppError(
         ERROR_CODES.CONFIRMATION_INVALID,
@@ -87,9 +91,10 @@ export function createConfirmService(
       );
     }
 
-    const token = db
-      .prepare('SELECT * FROM confirmation_tokens WHERE id = ? AND user_id = ?')
-      .get(confirmationId, userId);
+    const token = await tx.get(
+      `SELECT * FROM confirmation_tokens WHERE id = ? AND user_id = ?${tx.forUpdate}`,
+      [confirmationId, userId]
+    );
 
     if (!token) {
       throw new AppError(
@@ -135,7 +140,7 @@ export function createConfirmService(
     if (Boolean(token.requires_second_confirmation) && !secondConfirmation) {
       throw new AppError(
         ERROR_CODES.SECOND_CONFIRMATION_REQUIRED,
-        `Order total exceeds ₹${(thresholdPaise / 100).toFixed(0)}. Explicit second confirmation is required (pass secondConfirmation: true after user agrees again).`,
+        `Order total exceeds Rs ${(thresholdPaise / 100).toFixed(0)}. Explicit second confirmation is required (pass secondConfirmation: true after user agrees again).`,
         { httpStatus: 409 }
       );
     }
@@ -143,15 +148,14 @@ export function createConfirmService(
     return token;
   }
 
-  function consumeTokenInTx(confirmationId, userId, orderId) {
+  async function consumeTokenInTx(tx, confirmationId, userId, orderId) {
     const nowIso = clock().toISOString();
-    const res = db
-      .prepare(
-        `UPDATE confirmation_tokens
-         SET consumed_at = ?, order_id = ?
-         WHERE id = ? AND user_id = ? AND consumed_at IS NULL`
-      )
-      .run(nowIso, orderId, confirmationId, userId);
+    const res = await tx.run(
+      `UPDATE confirmation_tokens
+       SET consumed_at = ?, order_id = ?
+       WHERE id = ? AND user_id = ? AND consumed_at IS NULL`,
+      [nowIso, orderId, confirmationId, userId]
+    );
 
     if (res.changes !== 1) {
       throw new AppError(

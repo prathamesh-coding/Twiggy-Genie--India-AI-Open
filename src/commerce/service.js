@@ -54,8 +54,8 @@ export function createCommerceService(
   confirmService,
   { clock = defaultClock, cityCentres = undefined, useUtcClock = false } = {}
 ) {
-  function getUserRow(userId) {
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  async function getUserRow(exec, userId) {
+    const user = await exec.get('SELECT * FROM users WHERE id = ?', [userId]);
     if (!user) {
       throw new AppError(ERROR_CODES.UNAUTHORIZED, 'User not found.', { httpStatus: 401 });
     }
@@ -65,8 +65,8 @@ export function createCommerceService(
     };
   }
 
-  function getRestaurantRow(restaurantId) {
-    const row = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(restaurantId);
+  async function getRestaurantRow(exec, restaurantId) {
+    const row = await exec.get('SELECT * FROM restaurants WHERE id = ?', [restaurantId]);
     if (!row) {
       throw new AppError(ERROR_CODES.NOT_FOUND, `Restaurant ${restaurantId} not found.`, {
         httpStatus: 404,
@@ -75,8 +75,8 @@ export function createCommerceService(
     return row;
   }
 
-  function getDishRow(dishId) {
-    const row = db.prepare('SELECT * FROM dishes WHERE id = ?').get(dishId);
+  async function getDishRow(exec, dishId) {
+    const row = await exec.get('SELECT * FROM dishes WHERE id = ?', [dishId]);
     if (!row) {
       throw new AppError(ERROR_CODES.NOT_FOUND, `Dish ${dishId} not found.`, {
         httpStatus: 404,
@@ -103,40 +103,41 @@ export function createCommerceService(
     };
   }
 
-  function formatCartItems(cartId) {
-    const rows = db
-      .prepare(
-        `SELECT ci.id, ci.dish_id, ci.quantity, ci.notes,
-                d.name, d.veg_type, d.jain_friendly, d.spice_level,
-                d.price_paise, d.prep_minutes, d.allergens_json
-         FROM cart_items ci
-         JOIN dishes d ON d.id = ci.dish_id
-         WHERE ci.cart_id = ?
-         ORDER BY d.id ASC`
-      )
-      .all(cartId);
+  async function formatCartItems(exec, cartId) {
+    const rows = await exec.all(
+      `SELECT ci.id, ci.dish_id, ci.quantity, ci.notes,
+              d.name, d.veg_type, d.jain_friendly, d.spice_level,
+              d.price_paise, d.prep_minutes, d.allergens_json
+       FROM cart_items ci
+       JOIN dishes d ON d.id = ci.dish_id
+       WHERE ci.cart_id = ?
+       ORDER BY d.id ASC`,
+      [cartId]
+    );
 
     return rows.map((r) => {
-      const lineTotalPaise = r.price_paise * r.quantity;
+      const unitPricePaise = Number(r.price_paise);
+      const quantity = Number(r.quantity);
+      const lineTotalPaise = unitPricePaise * quantity;
       return {
         id: r.id,
         dishId: r.dish_id,
         name: r.name,
         vegType: r.veg_type,
         jainFriendly: Boolean(r.jain_friendly),
-        spiceLevel: r.spice_level,
-        quantity: r.quantity,
-        unitPricePaise: r.price_paise,
-        unitPriceRupees: r.price_paise / 100,
+        spiceLevel: Number(r.spice_level),
+        quantity,
+        unitPricePaise,
+        unitPriceRupees: unitPricePaise / 100,
         lineTotalPaise,
         lineTotalRupees: lineTotalPaise / 100,
-        prepMinutes: r.prep_minutes,
+        prepMinutes: Number(r.prep_minutes),
         notes: r.notes || '',
       };
     });
   }
 
-  function buildCartSnapshot(userId, cartRow) {
+  async function buildCartSnapshot(exec, userId, cartRow) {
     if (!cartRow) {
       return {
         cartId: null,
@@ -151,15 +152,15 @@ export function createCommerceService(
       };
     }
 
-    const items = formatCartItems(cartRow.id);
+    const items = await formatCartItems(exec, cartRow.id);
     const subtotalPaise = items.reduce((sum, i) => sum + i.lineTotalPaise, 0);
     const itemCount = items.reduce((sum, i) => sum + i.quantity, 0);
     let restaurant = null;
     let eta = null;
     if (cartRow.restaurant_id) {
-      restaurant = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(cartRow.restaurant_id);
+      restaurant = await exec.get('SELECT * FROM restaurants WHERE id = ?', [cartRow.restaurant_id]);
       if (restaurant && items.length > 0) {
-        const user = getUserRow(userId);
+        const user = await getUserRow(exec, userId);
         const userPoint = resolveUserPoint(user, cityCentres);
         const maxPrep = Math.max(...items.map((i) => i.prepMinutes));
         eta = calculateEtaMinutes({ prepMinutes: maxPrep, restaurant, userPoint });
@@ -179,8 +180,8 @@ export function createCommerceService(
     };
   }
 
-  function searchRestaurants(userId, filters = {}) {
-    const user = getUserRow(userId);
+  async function searchRestaurants(userId, filters = {}) {
+    const user = await getUserRow(db, userId);
     const targetCity = normaliseCityName(filters.city || user.city);
     const userPoint = resolveUserPoint({ ...user, city: targetCity }, cityCentres);
 
@@ -199,29 +200,47 @@ export function createCommerceService(
       params.push(Number(filters.minRating));
     }
 
-    const rows = db
-      .prepare(`SELECT * FROM restaurants WHERE ${conditions.join(' AND ')} ORDER BY rating DESC, id ASC`)
-      .all(...params);
+    const rows = await db.all(
+      `SELECT * FROM restaurants WHERE ${conditions.join(' AND ')} ORDER BY rating DESC, id ASC`,
+      params
+    );
+
+    const openRows = filters.includeClosed ? rows : rows.filter((r) => isOpenNow(r));
+    if (openRows.length === 0) {
+      return { city: targetCity, count: 0, restaurants: [] };
+    }
+
+    // Fetch all dishes for matching restaurants in one query to avoid N+1 round-trips on remote Postgres
+    const restIds = openRows.map((r) => r.id);
+    const placeholders = restIds.map(() => '?').join(', ');
+    const allDishes = await db.all(
+      `SELECT * FROM dishes WHERE restaurant_id IN (${placeholders})`,
+      restIds
+    );
+    const dishesByRest = new Map();
+    for (const d of allDishes) {
+      if (!dishesByRest.has(d.restaurant_id)) dishesByRest.set(d.restaurant_id, []);
+      dishesByRest.get(d.restaurant_id).push(d);
+    }
 
     const maxPricePaise =
       filters.maxPriceRupees !== undefined ? Math.round(Number(filters.maxPriceRupees) * 100) : null;
     const queryTerm = filters.query ? filters.query.trim().toLowerCase() : null;
 
     const results = [];
-    for (const r of rows) {
+    for (const r of openRows) {
       const openNow = isOpenNow(r);
-      if (!filters.includeClosed && !openNow) continue;
-
-      const dishes = db.prepare('SELECT * FROM dishes WHERE restaurant_id = ?').all(r.id);
+      const dishes = dishesByRest.get(r.id) || [];
       if (dishes.length === 0) continue;
 
-      // Filter dishes compatible with user guardrails and optional search criteria
       const safeDishes = dishes.filter((d) => {
         const safety = evaluateDishSafety(user, d);
         if (!safety.available) return false;
         if (filters.vegOnly && d.veg_type !== 'veg') return false;
-        if (maxPricePaise !== null && d.price_paise > maxPricePaise) return false;
-        if (filters.minSpiceLevel !== undefined && d.spice_level < filters.minSpiceLevel) return false;
+        if (maxPricePaise !== null && Number(d.price_paise) > maxPricePaise) return false;
+        if (filters.minSpiceLevel !== undefined && Number(d.spice_level) < filters.minSpiceLevel) {
+          return false;
+        }
         if (queryTerm) {
           const matchesRest =
             r.name.toLowerCase().includes(queryTerm) || r.cuisine.toLowerCase().includes(queryTerm);
@@ -234,7 +253,7 @@ export function createCommerceService(
       if (safeDishes.length === 0) continue;
 
       const avgPrep = Math.round(
-        dishes.reduce((sum, d) => sum + d.prep_minutes, 0) / dishes.length
+        dishes.reduce((sum, d) => sum + Number(d.prep_minutes), 0) / dishes.length
       );
       const estimatedEtaMinutes = calculateEtaMinutes({
         prepMinutes: avgPrep,
@@ -251,8 +270,8 @@ export function createCommerceService(
         name: r.name,
         city: r.city,
         cuisine: r.cuisine,
-        rating: r.rating,
-        priceBand: r.price_band,
+        rating: Number(r.rating),
+        priceBand: Number(r.price_band),
         isOpen: openNow,
         openHours: `${r.open_start}-${r.open_end}`,
         estimatedEtaMinutes,
@@ -271,14 +290,15 @@ export function createCommerceService(
     };
   }
 
-  function getMenu(userId, restaurantId, filters = {}) {
-    const user = getUserRow(userId);
-    const restaurant = getRestaurantRow(restaurantId);
+  async function getMenu(userId, restaurantId, filters = {}) {
+    const user = await getUserRow(db, userId);
+    const restaurant = await getRestaurantRow(db, restaurantId);
     const openNow = isOpenNow(restaurant);
 
-    const dishes = db
-      .prepare('SELECT * FROM dishes WHERE restaurant_id = ? ORDER BY rating DESC, id ASC')
-      .all(restaurant.id);
+    const dishes = await db.all(
+      'SELECT * FROM dishes WHERE restaurant_id = ? ORDER BY rating DESC, id ASC',
+      [restaurant.id]
+    );
 
     const maxPricePaise =
       filters.maxPriceRupees !== undefined ? Math.round(Number(filters.maxPriceRupees) * 100) : null;
@@ -286,10 +306,12 @@ export function createCommerceService(
 
     const mapped = [];
     for (const d of dishes) {
+      const pricePaise = Number(d.price_paise);
+      const spiceLevel = Number(d.spice_level);
       if (filters.vegOnly && d.veg_type !== 'veg') continue;
-      if (maxPricePaise !== null && d.price_paise > maxPricePaise) continue;
-      if (filters.minSpiceLevel !== undefined && d.spice_level < filters.minSpiceLevel) continue;
-      if (filters.maxSpiceLevel !== undefined && d.spice_level > filters.maxSpiceLevel) continue;
+      if (maxPricePaise !== null && pricePaise > maxPricePaise) continue;
+      if (filters.minSpiceLevel !== undefined && spiceLevel < filters.minSpiceLevel) continue;
+      if (filters.maxSpiceLevel !== undefined && spiceLevel > filters.maxSpiceLevel) continue;
       if (queryTerm && !d.name.toLowerCase().includes(queryTerm)) continue;
 
       const safety = evaluateDishSafety(user, d);
@@ -299,12 +321,12 @@ export function createCommerceService(
         name: d.name,
         vegType: d.veg_type,
         jainFriendly: Boolean(d.jain_friendly),
-        spiceLevel: d.spice_level,
+        spiceLevel,
         allergens: safety.dishAllergens,
-        priceRupees: d.price_paise / 100,
-        pricePaise: d.price_paise,
-        prepMinutes: d.prep_minutes,
-        rating: d.rating,
+        priceRupees: pricePaise / 100,
+        pricePaise,
+        prepMinutes: Number(d.prep_minutes),
+        rating: Number(d.rating),
         flags: {
           allergenConflict: safety.allergenConflict,
           conflictingAllergens: safety.conflictingAllergens,
@@ -323,59 +345,56 @@ export function createCommerceService(
         cuisine: restaurant.cuisine,
         isOpen: openNow,
         openHours: `${restaurant.open_start}-${restaurant.open_end}`,
-        rating: restaurant.rating,
+        rating: Number(restaurant.rating),
       },
       dishes: mapped,
     };
   }
 
-  function getOpenCartRow(userId) {
-    return db
-      .prepare("SELECT * FROM carts WHERE user_id = ? AND status = 'OPEN'")
-      .get(userId);
+  async function getOpenCartRow(exec, userId, { lock = false } = {}) {
+    return exec.get(
+      `SELECT * FROM carts WHERE user_id = ? AND status = 'OPEN'${lock ? exec.forUpdate : ''}`,
+      [userId]
+    );
   }
 
-  function viewCart(userId) {
-    const cartRow = getOpenCartRow(userId);
-    return buildCartSnapshot(userId, cartRow);
+  async function viewCart(userId) {
+    const cartRow = await getOpenCartRow(db, userId);
+    return buildCartSnapshot(db, userId, cartRow);
   }
 
-  function getCartById(userId, cartId) {
-    const row = db
-      .prepare('SELECT * FROM carts WHERE id = ? AND user_id = ?')
-      .get(cartId, userId);
+  async function getCartById(userId, cartId) {
+    const row = await db.get('SELECT * FROM carts WHERE id = ? AND user_id = ?', [cartId, userId]);
     if (!row) {
       throw new AppError(ERROR_CODES.NOT_FOUND, `Cart ${cartId} not found.`, {
         httpStatus: 404,
       });
     }
-    return buildCartSnapshot(userId, row);
+    return buildCartSnapshot(db, userId, row);
   }
 
-  function recalculateCartSubtotal(cartId) {
-    const row = db
-      .prepare(
-        `SELECT COALESCE(SUM(d.price_paise * ci.quantity), 0) AS subtotal
-         FROM cart_items ci
-         JOIN dishes d ON d.id = ci.dish_id
-         WHERE ci.cart_id = ?`
-      )
-      .get(cartId);
+  async function recalculateCartSubtotal(exec, cartId) {
+    const row = await exec.get(
+      `SELECT COALESCE(SUM(d.price_paise * ci.quantity), 0) AS subtotal
+       FROM cart_items ci
+       JOIN dishes d ON d.id = ci.dish_id
+       WHERE ci.cart_id = ?`,
+      [cartId]
+    );
     const subtotal = Number(row?.subtotal || 0);
-    db.prepare('UPDATE carts SET subtotal_paise = ?, updated_at = ? WHERE id = ?').run(
+    await exec.run('UPDATE carts SET subtotal_paise = ?, updated_at = ? WHERE id = ?', [
       subtotal,
       clock().toISOString(),
-      cartId
-    );
+      cartId,
+    ]);
     return subtotal;
   }
 
-  function addToCart(userId, { dishId, quantity = 1, notes = '' }) {
-    const user = getUserRow(userId);
-    const dish = getDishRow(dishId);
-    const restaurant = getRestaurantRow(dish.restaurant_id);
+  async function addToCart(userId, { dishId, quantity = 1, notes = '' }) {
+    const user = await getUserRow(db, userId);
+    const dish = await getDishRow(db, dishId);
+    const restaurant = await getRestaurantRow(db, dish.restaurant_id);
 
-    // Guardrail: closed restaurant
     if (!isOpenNow(restaurant)) {
       throw new AppError(
         ERROR_CODES.RESTAURANT_CLOSED,
@@ -384,7 +403,6 @@ export function createCommerceService(
       );
     }
 
-    // Guardrail: allergen
     const safety = evaluateDishSafety(user, dish);
     if (safety.allergenConflict) {
       throw new AppError(
@@ -394,7 +412,6 @@ export function createCommerceService(
       );
     }
 
-    // Guardrail: diet
     if (safety.dietConflict) {
       throw new AppError(
         ERROR_CODES.DIET_CONFLICT,
@@ -403,74 +420,76 @@ export function createCommerceService(
       );
     }
 
-    const tx = db.transaction(() => {
-      let cart = getOpenCartRow(userId);
+    const updatedCart = await db.transaction(async (tx) => {
+      let cart = await getOpenCartRow(tx, userId, { lock: true });
       const nowIso = clock().toISOString();
 
       if (!cart) {
         const cartId = `crt_${crypto.randomUUID()}`;
-        db.prepare(
+        await tx.run(
           `INSERT INTO carts (id, user_id, restaurant_id, status, subtotal_paise, updated_at)
-           VALUES (?, ?, ?, 'OPEN', 0, ?)`
-        ).run(cartId, userId, restaurant.id, nowIso);
-        cart = db.prepare('SELECT * FROM carts WHERE id = ?').get(cartId);
+           VALUES (?, ?, ?, 'OPEN', 0, ?)`,
+          [cartId, userId, restaurant.id, nowIso]
+        );
+        cart = await tx.get('SELECT * FROM carts WHERE id = ?', [cartId]);
       } else {
-        // Guardrail: one restaurant per cart
         const oneRest = checkOneRestaurant(cart.restaurant_id, restaurant.id);
         if (!oneRest.allowed) {
           throw new AppError(ERROR_CODES.MIXED_RESTAURANT, oneRest.reason, { httpStatus: 409 });
         }
         if (!cart.restaurant_id) {
-          db.prepare('UPDATE carts SET restaurant_id = ?, updated_at = ? WHERE id = ?').run(
+          await tx.run('UPDATE carts SET restaurant_id = ?, updated_at = ? WHERE id = ?', [
             restaurant.id,
             nowIso,
-            cart.id
-          );
+            cart.id,
+          ]);
         }
       }
 
-      const existingItem = db
-        .prepare('SELECT * FROM cart_items WHERE cart_id = ? AND dish_id = ?')
-        .get(cart.id, dish.id);
+      const existingItem = await tx.get(
+        `SELECT * FROM cart_items WHERE cart_id = ? AND dish_id = ?${tx.forUpdate}`,
+        [cart.id, dish.id]
+      );
 
       if (existingItem) {
-        const nextQty = Math.min(20, existingItem.quantity + quantity);
-        if (existingItem.quantity + quantity > 20) {
+        const combined = Number(existingItem.quantity) + quantity;
+        if (combined > 20) {
           throw new AppError(
             ERROR_CODES.VALIDATION_ERROR,
             'Quantity per dish cannot exceed 20.',
             { httpStatus: 400 }
           );
         }
-        db.prepare('UPDATE cart_items SET quantity = ?, notes = ? WHERE id = ?').run(
-          nextQty,
+        await tx.run('UPDATE cart_items SET quantity = ?, notes = ? WHERE id = ?', [
+          combined,
           notes || existingItem.notes,
-          existingItem.id
-        );
+          existingItem.id,
+        ]);
       } else {
-        db.prepare(
+        await tx.run(
           `INSERT INTO cart_items (id, cart_id, dish_id, quantity, notes)
-           VALUES (?, ?, ?, ?, ?)`
-        ).run(`cit_${crypto.randomUUID()}`, cart.id, dish.id, quantity, notes || '');
+           VALUES (?, ?, ?, ?, ?)`,
+          [`cit_${crypto.randomUUID()}`, cart.id, dish.id, quantity, notes || '']
+        );
       }
 
-      recalculateCartSubtotal(cart.id);
-      return db.prepare('SELECT * FROM carts WHERE id = ?').get(cart.id);
+      await recalculateCartSubtotal(tx, cart.id);
+      return tx.get('SELECT * FROM carts WHERE id = ?', [cart.id]);
     });
 
-    const updatedCart = tx.immediate();
-    return buildCartSnapshot(userId, updatedCart);
+    return buildCartSnapshot(db, userId, updatedCart);
   }
 
-  function updateCartItem(userId, dishId, { quantity, notes }) {
-    const tx = db.transaction(() => {
-      const cart = getOpenCartRow(userId);
+  async function updateCartItem(userId, dishId, { quantity, notes }) {
+    const updatedCart = await db.transaction(async (tx) => {
+      const cart = await getOpenCartRow(tx, userId, { lock: true });
       if (!cart) {
         throw new AppError(ERROR_CODES.NOT_FOUND, 'Open cart not found.', { httpStatus: 404 });
       }
-      const existing = db
-        .prepare('SELECT * FROM cart_items WHERE cart_id = ? AND dish_id = ?')
-        .get(cart.id, dishId);
+      const existing = await tx.get(
+        `SELECT * FROM cart_items WHERE cart_id = ? AND dish_id = ?${tx.forUpdate}`,
+        [cart.id, dishId]
+      );
       if (!existing) {
         throw new AppError(ERROR_CODES.NOT_FOUND, `Dish ${dishId} is not in the cart.`, {
           httpStatus: 404,
@@ -478,72 +497,71 @@ export function createCommerceService(
       }
 
       if (quantity === 0) {
-        db.prepare('DELETE FROM cart_items WHERE id = ?').run(existing.id);
-        const remaining = db
-          .prepare('SELECT COUNT(*) AS c FROM cart_items WHERE cart_id = ?')
-          .get(cart.id).c;
+        await tx.run('DELETE FROM cart_items WHERE id = ?', [existing.id]);
+        const remaining = Number(
+          (await tx.get('SELECT COUNT(*) AS c FROM cart_items WHERE cart_id = ?', [cart.id])).c
+        );
         if (remaining === 0) {
-          db.prepare('UPDATE carts SET restaurant_id = NULL, subtotal_paise = 0, updated_at = ? WHERE id = ?').run(
-            clock().toISOString(),
-            cart.id
+          await tx.run(
+            'UPDATE carts SET restaurant_id = NULL, subtotal_paise = 0, updated_at = ? WHERE id = ?',
+            [clock().toISOString(), cart.id]
           );
         }
       } else {
-        db.prepare('UPDATE cart_items SET quantity = ?, notes = ? WHERE id = ?').run(
+        await tx.run('UPDATE cart_items SET quantity = ?, notes = ? WHERE id = ?', [
           quantity,
           notes !== undefined ? notes : existing.notes,
-          existing.id
-        );
+          existing.id,
+        ]);
       }
 
-      recalculateCartSubtotal(cart.id);
-      return db.prepare('SELECT * FROM carts WHERE id = ?').get(cart.id);
+      await recalculateCartSubtotal(tx, cart.id);
+      return tx.get('SELECT * FROM carts WHERE id = ?', [cart.id]);
     });
 
-    return buildCartSnapshot(userId, tx.immediate());
+    return buildCartSnapshot(db, userId, updatedCart);
   }
 
-  function clearCart(userId) {
-    const tx = db.transaction(() => {
-      const cart = getOpenCartRow(userId);
-      if (!cart) return null;
-      db.prepare('DELETE FROM cart_items WHERE cart_id = ?').run(cart.id);
-      db.prepare("UPDATE carts SET status = 'ABANDONED', subtotal_paise = 0, updated_at = ? WHERE id = ?").run(
-        clock().toISOString(),
-        cart.id
+  async function clearCart(userId) {
+    await db.transaction(async (tx) => {
+      const cart = await getOpenCartRow(tx, userId, { lock: true });
+      if (!cart) return;
+      await tx.run('DELETE FROM cart_items WHERE cart_id = ?', [cart.id]);
+      await tx.run(
+        "UPDATE carts SET status = 'ABANDONED', subtotal_paise = 0, updated_at = ? WHERE id = ?",
+        [clock().toISOString(), cart.id]
       );
-      return null;
     });
-    tx.immediate();
     return viewCart(userId);
   }
 
-  function previewOrder(userId, { cartId } = {}) {
-    const user = getUserRow(userId);
+  async function previewOrder(userId, { cartId } = {}) {
+    const user = await getUserRow(db, userId);
     let cart;
     if (cartId) {
-      cart = db
-        .prepare("SELECT * FROM carts WHERE id = ? AND user_id = ? AND status = 'OPEN'")
-        .get(cartId, userId);
+      cart = await db.get(
+        "SELECT * FROM carts WHERE id = ? AND user_id = ? AND status = 'OPEN'",
+        [cartId, userId]
+      );
       if (!cart) {
         throw new AppError(ERROR_CODES.NOT_FOUND, `Open cart ${cartId} not found.`, {
           httpStatus: 404,
         });
       }
     } else {
-      cart = getOpenCartRow(userId);
+      cart = await getOpenCartRow(db, userId);
     }
 
     if (!cart) {
       throw new AppError(ERROR_CODES.CART_EMPTY, 'Your cart is empty.', { httpStatus: 400 });
     }
 
-    const items = formatCartItems(cart.id);
+    const items = await formatCartItems(db, cart.id);
     if (items.length === 0) {
       throw new AppError(ERROR_CODES.CART_EMPTY, 'Your cart is empty.', { httpStatus: 400 });
     }
 
-    const restaurant = getRestaurantRow(cart.restaurant_id);
+    const restaurant = await getRestaurantRow(db, cart.restaurant_id);
     if (!isOpenNow(restaurant)) {
       throw new AppError(
         ERROR_CODES.RESTAURANT_CLOSED,
@@ -552,9 +570,8 @@ export function createCommerceService(
       );
     }
 
-    // Re-verify guardrails at preview time
     for (const item of items) {
-      const dish = getDishRow(item.dishId);
+      const dish = await getDishRow(db, item.dishId);
       const safety = evaluateDishSafety(user, dish);
       if (safety.allergenConflict) {
         throw new AppError(
@@ -575,14 +592,13 @@ export function createCommerceService(
     const userPoint = resolveUserPoint(user, cityCentres);
     const etaMinutes = calculateEtaMinutes({ prepMinutes: maxPrep, restaurant, userPoint });
 
-    // Keep subtotal in sync
-    db.prepare('UPDATE carts SET subtotal_paise = ?, updated_at = ? WHERE id = ?').run(
+    await db.run('UPDATE carts SET subtotal_paise = ?, updated_at = ? WHERE id = ?', [
       totalPaise,
       clock().toISOString(),
-      cart.id
-    );
+      cart.id,
+    ]);
 
-    const confirmation = confirmService.createConfirmation({
+    const confirmation = await confirmService.createConfirmation({
       userId,
       cartId: cart.id,
       items,
@@ -592,8 +608,8 @@ export function createCommerceService(
 
     const thresholdRupees = confirmation.secondConfirmationThresholdPaise / 100;
     const message = confirmation.requiresSecondConfirmation
-      ? `Order total is ₹${(totalPaise / 100).toFixed(2)}, which exceeds ₹${thresholdRupees.toFixed(0)}. Please ask the user for explicit second confirmation before placing the order.`
-      : `Preview ready for ₹${(totalPaise / 100).toFixed(2)} with ETA ${etaMinutes} min. Ask the user to confirm before calling place_order.`;
+      ? `Order total is Rs ${(totalPaise / 100).toFixed(2)}, which exceeds Rs ${thresholdRupees.toFixed(0)}. Please ask the user for explicit second confirmation before placing the order.`
+      : `Preview ready for Rs ${(totalPaise / 100).toFixed(2)} with ETA ${etaMinutes} min. Ask the user to confirm before calling place_order.`;
 
     return {
       confirmationId: confirmation.confirmationId,
@@ -611,16 +627,16 @@ export function createCommerceService(
     };
   }
 
-  function placeOrder(userId, { confirmationId, secondConfirmation = false }) {
-    const user = getUserRow(userId);
+  async function placeOrder(userId, { confirmationId, secondConfirmation = false }) {
+    const user = await getUserRow(db, userId);
 
-    const tx = db.transaction(() => {
-      const cart = getOpenCartRow(userId);
-      const items = cart ? formatCartItems(cart.id) : [];
+    return db.transaction(async (tx) => {
+      const cart = await getOpenCartRow(tx, userId, { lock: true });
+      const items = cart ? await formatCartItems(tx, cart.id) : [];
       const totalPaise = items.reduce((sum, i) => sum + i.lineTotalPaise, 0);
 
-      // 1. Validate confirmation token inside the same BEGIN IMMEDIATE tx
-      const token = confirmService.validateTokenInTx({
+      // 1. Validate confirmation token with row lock (FOR UPDATE on Postgres / BEGIN IMMEDIATE on SQLite)
+      const token = await confirmService.validateTokenInTx(tx, {
         confirmationId,
         userId,
         currentCart: cart,
@@ -630,7 +646,7 @@ export function createCommerceService(
       });
 
       // 2. Verify restaurant is open at placement time
-      const restaurant = getRestaurantRow(cart.restaurant_id);
+      const restaurant = await getRestaurantRow(tx, cart.restaurant_id);
       if (!isOpenNow(restaurant)) {
         throw new AppError(
           ERROR_CODES.RESTAURANT_CLOSED,
@@ -641,7 +657,7 @@ export function createCommerceService(
 
       // 3. Re-verify allergens and diet at placement time
       for (const item of items) {
-        const dish = getDishRow(item.dishId);
+        const dish = await getDishRow(tx, item.dishId);
         const safety = evaluateDishSafety(user, dish);
         if (safety.allergenConflict) {
           throw new AppError(
@@ -662,41 +678,44 @@ export function createCommerceService(
       const nowIso = now.toISOString();
       const maxPrep = Math.max(...items.map((i) => i.prepMinutes));
       const userPoint = resolveUserPoint(user, cityCentres);
-      const etaMinutes = token.eta_minutes || calculateEtaMinutes({ prepMinutes: maxPrep, restaurant, userPoint });
+      const etaMinutes =
+        Number(token.eta_minutes) ||
+        calculateEtaMinutes({ prepMinutes: maxPrep, restaurant, userPoint });
       const estimatedDeliveryAt = new Date(now.getTime() + etaMinutes * 60 * 1000).toISOString();
       const orderId = `ord_${crypto.randomUUID()}`;
 
-      db.prepare(
+      await tx.run(
         `INSERT INTO orders (id, user_id, restaurant_id, status, total_paise, eta_minutes, placed_at, estimated_delivery_at, updated_at)
-         VALUES (?, ?, ?, 'PLACED', ?, ?, ?, ?, ?)`
-      ).run(orderId, userId, restaurant.id, totalPaise, etaMinutes, nowIso, estimatedDeliveryAt, nowIso);
-
-      const insertOrderItem = db.prepare(
-        `INSERT INTO order_items (id, order_id, dish_id, dish_name_snapshot, unit_price_paise, quantity)
-         VALUES (?, ?, ?, ?, ?, ?)`
+         VALUES (?, ?, ?, 'PLACED', ?, ?, ?, ?, ?)`,
+        [orderId, userId, restaurant.id, totalPaise, etaMinutes, nowIso, estimatedDeliveryAt, nowIso]
       );
+
       for (const item of items) {
-        insertOrderItem.run(
-          `oit_${crypto.randomUUID()}`,
-          orderId,
-          item.dishId,
-          item.name,
-          item.unitPricePaise,
-          item.quantity
+        await tx.run(
+          `INSERT INTO order_items (id, order_id, dish_id, dish_name_snapshot, unit_price_paise, quantity)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [
+            `oit_${crypto.randomUUID()}`,
+            orderId,
+            item.dishId,
+            item.name,
+            item.unitPricePaise,
+            item.quantity,
+          ]
         );
       }
 
-      db.prepare(
+      await tx.run(
         `INSERT INTO order_events (id, order_id, from_status, to_status, actor, created_at)
-         VALUES (?, ?, NULL, 'PLACED', 'user', ?)`
-      ).run(`evt_${crypto.randomUUID()}`, orderId, nowIso);
+         VALUES (?, ?, NULL, 'PLACED', 'user', ?)`,
+        [`evt_${crypto.randomUUID()}`, orderId, nowIso]
+      );
 
-      confirmService.consumeTokenInTx(confirmationId, userId, orderId);
+      await confirmService.consumeTokenInTx(tx, confirmationId, userId, orderId);
 
-      db.prepare("UPDATE carts SET status = 'CHECKED_OUT', subtotal_paise = ?, updated_at = ? WHERE id = ?").run(
-        totalPaise,
-        nowIso,
-        cart.id
+      await tx.run(
+        "UPDATE carts SET status = 'CHECKED_OUT', subtotal_paise = ?, updated_at = ? WHERE id = ?",
+        [totalPaise, nowIso, cart.id]
       );
 
       return {
@@ -711,41 +730,40 @@ export function createCommerceService(
         estimatedDeliveryAt,
       };
     });
-
-    return tx.immediate();
   }
 
-  function formatOrder(row) {
-    const restaurant = db.prepare('SELECT name FROM restaurants WHERE id = ?').get(row.restaurant_id);
-    const items = db
-      .prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC')
-      .all(row.id)
-      .map((i) => ({
-        dishId: i.dish_id,
-        name: i.dish_name_snapshot,
-        quantity: i.quantity,
-        unitPricePaise: i.unit_price_paise,
-        unitPriceRupees: i.unit_price_paise / 100,
-      }));
-    const events = db
-      .prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY created_at ASC, rowid ASC')
-      .all(row.id)
-      .map((e) => ({
-        id: e.id,
-        fromStatus: e.from_status,
-        toStatus: e.to_status,
-        actor: e.actor,
-        createdAt: e.created_at,
-      }));
+  async function formatOrder(exec, row) {
+    const restaurant = await exec.get('SELECT name FROM restaurants WHERE id = ?', [row.restaurant_id]);
+    const itemsRaw = await exec.all('SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC', [
+      row.id,
+    ]);
+    const items = itemsRaw.map((i) => ({
+      dishId: i.dish_id,
+      name: i.dish_name_snapshot,
+      quantity: Number(i.quantity),
+      unitPricePaise: Number(i.unit_price_paise),
+      unitPriceRupees: Number(i.unit_price_paise) / 100,
+    }));
+    const eventsRaw = await exec.all(
+      'SELECT * FROM order_events WHERE order_id = ? ORDER BY created_at ASC, id ASC',
+      [row.id]
+    );
+    const events = eventsRaw.map((e) => ({
+      id: e.id,
+      fromStatus: e.from_status,
+      toStatus: e.to_status,
+      actor: e.actor,
+      createdAt: e.created_at,
+    }));
 
     return {
       orderId: row.id,
       restaurantId: row.restaurant_id,
       restaurantName: restaurant?.name || row.restaurant_id,
       status: row.status,
-      totalPaise: row.total_paise,
-      totalRupees: row.total_paise / 100,
-      etaMinutes: row.eta_minutes,
+      totalPaise: Number(row.total_paise),
+      totalRupees: Number(row.total_paise) / 100,
+      etaMinutes: Number(row.eta_minutes),
       placedAt: row.placed_at,
       estimatedDeliveryAt: row.estimated_delivery_at,
       items,
@@ -753,30 +771,36 @@ export function createCommerceService(
     };
   }
 
-  function trackOrder(userId, orderId) {
-    const row = db
-      .prepare('SELECT * FROM orders WHERE id = ? AND user_id = ?')
-      .get(orderId, userId);
+  async function trackOrder(userId, orderId) {
+    const row = await db.get('SELECT * FROM orders WHERE id = ? AND user_id = ?', [orderId, userId]);
     if (!row) {
       throw new AppError(ERROR_CODES.NOT_FOUND, `Order ${orderId} not found.`, {
         httpStatus: 404,
       });
     }
-    return formatOrder(row);
+    return formatOrder(db, row);
   }
 
-  function listOrders(userId, { limit = 20 } = {}) {
-    const rows = db
-      .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY placed_at DESC, rowid DESC LIMIT ?')
-      .all(userId, limit);
-    return rows.map(formatOrder);
+  async function listOrders(userId, { limit = 20 } = {}) {
+    const rows = await db.all(
+      'SELECT * FROM orders WHERE user_id = ? ORDER BY placed_at DESC, id DESC LIMIT ?',
+      [userId, limit]
+    );
+    const orders = [];
+    for (const row of rows) {
+      orders.push(await formatOrder(db, row));
+    }
+    return orders;
   }
 
-  function transitionOrderStatus(orderId, toStatus, { actor = 'simulator', userId = null } = {}) {
-    const tx = db.transaction(() => {
+  async function transitionOrderStatus(orderId, toStatus, { actor = 'simulator', userId = null } = {}) {
+    const updated = await db.transaction(async (tx) => {
       const row = userId
-        ? db.prepare('SELECT * FROM orders WHERE id = ? AND user_id = ?').get(orderId, userId)
-        : db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+        ? await tx.get(`SELECT * FROM orders WHERE id = ? AND user_id = ?${tx.forUpdate}`, [
+            orderId,
+            userId,
+          ])
+        : await tx.get(`SELECT * FROM orders WHERE id = ?${tx.forUpdate}`, [orderId]);
 
       if (!row) {
         throw new AppError(ERROR_CODES.NOT_FOUND, `Order ${orderId} not found.`, {
@@ -787,29 +811,30 @@ export function createCommerceService(
       assertTransitionAllowed(row.status, toStatus);
 
       const nowIso = clock().toISOString();
-      db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?').run(
+      await tx.run('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?', [
         toStatus,
         nowIso,
-        row.id
-      );
-      db.prepare(
+        row.id,
+      ]);
+      await tx.run(
         `INSERT INTO order_events (id, order_id, from_status, to_status, actor, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(`evt_${crypto.randomUUID()}`, row.id, row.status, toStatus, actor, nowIso);
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [`evt_${crypto.randomUUID()}`, row.id, row.status, toStatus, actor, nowIso]
+      );
 
-      return db.prepare('SELECT * FROM orders WHERE id = ?').get(row.id);
+      return tx.get('SELECT * FROM orders WHERE id = ?', [row.id]);
     });
 
-    const updated = tx.immediate();
     logger.debug(`Order ${updated.id} transitioned to ${updated.status} by ${actor}`);
     return updated;
   }
 
-  function cancelOrder(userId, orderId) {
-    const tx = db.transaction(() => {
-      const row = db
-        .prepare('SELECT * FROM orders WHERE id = ? AND user_id = ?')
-        .get(orderId, userId);
+  async function cancelOrder(userId, orderId) {
+    return db.transaction(async (tx) => {
+      const row = await tx.get(
+        `SELECT * FROM orders WHERE id = ? AND user_id = ?${tx.forUpdate}`,
+        [orderId, userId]
+      );
 
       if (!row) {
         throw new AppError(ERROR_CODES.NOT_FOUND, `Order ${orderId} not found.`, {
@@ -826,23 +851,22 @@ export function createCommerceService(
       }
 
       const nowIso = clock().toISOString();
-      db.prepare("UPDATE orders SET status = 'CANCELLED', updated_at = ? WHERE id = ?").run(
+      await tx.run("UPDATE orders SET status = 'CANCELLED', updated_at = ? WHERE id = ?", [
         nowIso,
-        row.id
-      );
-      db.prepare(
+        row.id,
+      ]);
+      await tx.run(
         `INSERT INTO order_events (id, order_id, from_status, to_status, actor, created_at)
-         VALUES (?, ?, ?, 'CANCELLED', 'user', ?)`
-      ).run(`evt_${crypto.randomUUID()}`, row.id, row.status, nowIso);
+         VALUES (?, ?, ?, 'CANCELLED', 'user', ?)`,
+        [`evt_${crypto.randomUUID()}`, row.id, row.status, nowIso]
+      );
 
       return { orderId: row.id, status: 'CANCELLED' };
     });
-
-    return tx.immediate();
   }
 
-  function getPreferenceSummary(userId) {
-    const orders = listOrders(userId, { limit: 20 });
+  async function getPreferenceSummary(userId) {
+    const orders = await listOrders(userId, { limit: 20 });
     if (orders.length === 0) return null;
 
     const restCounts = new Map();
@@ -872,28 +896,27 @@ export function createCommerceService(
     };
   }
 
-  function getActiveConfirmationForCart(userId) {
-    const cart = getOpenCartRow(userId);
+  async function getActiveConfirmationForCart(userId) {
+    const cart = await getOpenCartRow(db, userId);
     if (!cart) return null;
-    const items = formatCartItems(cart.id);
+    const items = await formatCartItems(db, cart.id);
     if (items.length === 0) return null;
     const totalPaise = items.reduce((sum, i) => sum + i.lineTotalPaise, 0);
     const currentHash = computeCartHash(items, totalPaise);
     const nowIso = clock().toISOString();
-    const token = db
-      .prepare(
-        `SELECT id, total_paise, eta_minutes, requires_second_confirmation, expires_at
-         FROM confirmation_tokens
-         WHERE user_id = ? AND cart_id = ? AND cart_hash = ? AND consumed_at IS NULL AND expires_at > ?
-         ORDER BY rowid DESC
-         LIMIT 1`
-      )
-      .get(userId, cart.id, currentHash, nowIso);
+    const token = await db.get(
+      `SELECT id, total_paise, eta_minutes, requires_second_confirmation, expires_at
+       FROM confirmation_tokens
+       WHERE user_id = ? AND cart_id = ? AND cart_hash = ? AND consumed_at IS NULL AND expires_at > ?
+       ORDER BY created_at DESC, id DESC
+       LIMIT 1`,
+      [userId, cart.id, currentHash, nowIso]
+    );
     if (!token) return null;
     return {
       confirmationId: token.id,
-      totalPaise: token.total_paise,
-      etaMinutes: token.eta_minutes,
+      totalPaise: Number(token.total_paise),
+      etaMinutes: Number(token.eta_minutes),
       requiresSecondConfirmation: Boolean(token.requires_second_confirmation),
       expiresAt: token.expires_at,
     };

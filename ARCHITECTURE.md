@@ -23,7 +23,7 @@ This document describes the Twiggy Genie system: the commerce backend, the MCP s
 |---|---|---|
 | Language | Plain JavaScript with ES modules (`"type": "module"`), no build step **(decision)** | Matches task spec section 2. Zod schemas in `src/shared/schemas.js` enforce runtime contracts across REST, MCP, and agent layers. |
 | HTTP server | Express 5 **(decision)** | Small, familiar, and used in the MCP SDK's Streamable HTTP examples. |
-| Database | SQLite via `better-sqlite3@13.2.0`, WAL mode, file at `data/twiggy.db` **(decision)** | One file, real transactions (`BEGIN IMMEDIATE`), prebuilt for Node 24. |
+| Database | PostgreSQL (`pg` Pool) when `DATABASE_URL` is set (Neon/Supabase); SQLite (`better-sqlite3`, devDependency) fallback for offline dev/tests **(decision)** | Persistent storage across Render restarts/redeploys with zero paid disk needed. Uses `BEGIN` + `SELECT ... FOR UPDATE` on Postgres and serialized `BEGIN IMMEDIATE` on SQLite. |
 | Validation | Zod, shared schemas in `src/shared/` **(decision)** | One source for REST, MCP, and agent schemas. |
 | MCP | `@modelcontextprotocol/sdk`, Streamable HTTP, stateless mode, endpoint `/mcp` **(decision)** | Required by the brief. Each request is bound to a user through the bearer token. |
 | Agent | Vercel AI SDK with a tool-calling model, provider set by environment variable **(decision)** | Streaming and the tool loop are built in. The provider is swappable. Groq or Gemini Flash are the candidates. |

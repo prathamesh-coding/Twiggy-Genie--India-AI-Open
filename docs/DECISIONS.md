@@ -39,8 +39,12 @@ Conflicts between docs, stack decisions, dataset findings, and dependency justif
 | Package | One-line reason |
 |---|---|
 | `express` | HTTP server for REST API, `/mcp`, static UI, and SSE streams |
-| `better-sqlite3` | Synchronous SQLite driver with WAL mode and atomic `BEGIN IMMEDIATE` transactions |
+| `pg` | Pure-JS PostgreSQL client for persistent Neon/Supabase storage on Render (zero native build step) |
+| `better-sqlite3` (`devDependencies`) | Local `:memory:` SQLite fallback for fast zero-network unit/integration tests |
 | `zod` | Shared runtime schemas for REST routes, MCP tools, and agent tool contracts |
 | `@modelcontextprotocol/sdk` | Official MCP SDK for Streamable HTTP server (`/mcp`) and client verification |
 | `ai` | Vercel AI SDK for streaming tool-calling agent loop in Genie |
 | `@ai-sdk/groq` | Groq provider adapter for Vercel AI SDK (matches `.env` key convention) |
+
+9. **PostgreSQL in production + SQLite fallback for tests**
+   - Decision: Use a unified async DB adapter (`src/db/index.js`) backed by PostgreSQL (`pg` Pool) when `DATABASE_URL` is set (Neon or Supabase) and SQLite (`:memory:` / local file via dynamic import) when unset. Concurrency locking uses `BEGIN` + `SELECT ... FOR UPDATE` on Postgres and serialized `BEGIN IMMEDIATE` on SQLite. Multi-row batched upserts keep remote Postgres seeding fast (~1-2s). `better-sqlite3` moved to `devDependencies` so Render's `npm ci --omit=dev` runs on plain `node:24-slim` without C++ build tools.

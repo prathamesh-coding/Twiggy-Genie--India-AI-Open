@@ -65,5 +65,13 @@
 - Added minimalist, emoji-free working status strip + 2px progress bar + live TPM countdown in `src/ui/app.js` and `src/ui/style.css`, and capped outgoing chat history to the last 12 messages to prevent TPM snowballing.
 - Added `tests/tpm_limiter.test.js` and verified live `/api/chat` stream.
 
+## PostgreSQL Migration (Neon / Supabase) - [DONE]
+- Added `pg` (pure JS) to `dependencies` and moved `better-sqlite3` to `devDependencies` so Render builds cleanly on plain `node:24-slim` without `python3`/`make`/`g++`.
+- Built unified async DB adapter (`src/db/index.js`) supporting PostgreSQL (`DATABASE_URL` with auto-SSL and `SELECT ... FOR UPDATE` row locking) and SQLite (`:memory:` / local fallback with serialized `BEGIN IMMEDIATE`).
+- Removed SQLite-only `rowid` ordering (added `created_at` to `confirmation_tokens`), avoided N+1 dish queries in `searchRestaurants`, and switched `scripts/seed.js` to batched multi-row upserts for fast remote Postgres seeding.
+- Simplified `Dockerfile` back to single-stage `node:24-slim` and updated `render.yaml` for free Docker plan + `DATABASE_URL`.
+- Verified live against Neon project `soft-art-22186093` (branch `production`): `npm run migrate` (10 tables), idempotent `npm run seed` x2 (120 restaurants, 3,000 dishes), and end-to-end smoke test including concurrent dual `place_order` returning exactly 1 order + 1 `ALREADY_USED` via `SELECT ... FOR UPDATE`.
+
 ## Test Verification
-- `npm test`: 10/10 suites, 31/31 tests passed (`node --test`), exit code 0.
+- `npm test`: 10/10 suites, 33/33 tests passed (`node --test`), exit code 0.
+- `npm run migrate` & `npm run seed`: verified idempotently on local SQLite (10 tables, 120 restaurants, 3,000 dishes).

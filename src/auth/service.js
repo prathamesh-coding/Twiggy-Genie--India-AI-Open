@@ -45,8 +45,8 @@ export function formatUser(row) {
     lng: row.lng ?? null,
     diet: row.diet,
     allergens,
-    defaultBudgetPaise: row.default_budget_paise,
-    defaultBudgetRupees: row.default_budget_paise / 100,
+    defaultBudgetPaise: Number(row.default_budget_paise),
+    defaultBudgetRupees: Number(row.default_budget_paise) / 100,
     createdAt: row.created_at,
   };
 }
@@ -54,35 +54,45 @@ export function formatUser(row) {
 export function createAuthService(db, { clock = defaultClock, tokenTtlDays } = {}) {
   const ttlDays = tokenTtlDays ?? getConfig().tokenTtlDays;
 
-  const insertUserStmt = db.prepare(`
+  const INSERT_USER_SQL = `
     INSERT INTO users (id, email, password_hash, city, address_text, lat, lng, diet, allergens_json, default_budget_paise, created_at)
-    VALUES (@id, @email, @password_hash, @city, @address_text, @lat, @lng, @diet, @allergens_json, @default_budget_paise, @created_at)
-  `);
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `;
 
-  const insertTokenStmt = db.prepare(`
+  const INSERT_TOKEN_SQL = `
     INSERT INTO auth_tokens (id, user_id, token_hash, expires_at, is_eval, created_at)
-    VALUES (@id, @user_id, @token_hash, @expires_at, @is_eval, @created_at)
-  `);
+    VALUES (?, ?, ?, ?, ?, ?)
+  `;
 
-  function issueToken(userId, { isEval = false } = {}) {
+  async function issueToken(exec, userId, { isEval = false } = {}) {
     const now = clock();
     const rawToken = generateOpaqueToken();
     const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(now.getTime() + ttlDays * 24 * 60 * 60 * 1000).toISOString();
-    insertTokenStmt.run({
-      id: `tok_${crypto.randomUUID()}`,
-      user_id: userId,
-      token_hash: tokenHash,
-      expires_at: expiresAt,
-      is_eval: isEval ? 1 : 0,
-      created_at: now.toISOString(),
-    });
+    await exec.run(INSERT_TOKEN_SQL, [
+      `tok_${crypto.randomUUID()}`,
+      userId,
+      tokenHash,
+      expiresAt,
+      isEval ? 1 : 0,
+      now.toISOString(),
+    ]);
     return { token: rawToken, expiresAt };
   }
 
-  function signup({ email, password, city, addressText = '', lat = null, lng = null, diet = 'nonveg', allergens = [], budget = 1000 }) {
+  async function signup({
+    email,
+    password,
+    city,
+    addressText = '',
+    lat = null,
+    lng = null,
+    diet = 'nonveg',
+    allergens = [],
+    budget = 1000,
+  }) {
     const normEmail = String(email).trim().toLowerCase();
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(normEmail);
+    const existing = await db.get('SELECT id FROM users WHERE email = ?', [normEmail]);
     if (existing) {
       throw new AppError(ERROR_CODES.EMAIL_TAKEN, 'An account with this email already exists.', {
         httpStatus: 409,
@@ -93,41 +103,40 @@ export function createAuthService(db, { clock = defaultClock, tokenTtlDays } = {
     const normAllergens = normaliseAllergens(allergens);
     const budgetPaise = Math.round(Number(budget) * 100);
 
-    const tx = db.transaction(() => {
-      insertUserStmt.run({
-        id: userId,
-        email: normEmail,
-        password_hash: hashPassword(password),
+    const { token, expiresAt } = await db.transaction(async (tx) => {
+      await tx.run(INSERT_USER_SQL, [
+        userId,
+        normEmail,
+        hashPassword(password),
         city,
-        address_text: addressText,
-        lat: lat ?? null,
-        lng: lng ?? null,
+        addressText,
+        lat ?? null,
+        lng ?? null,
         diet,
-        allergens_json: JSON.stringify(normAllergens),
-        default_budget_paise: budgetPaise,
-        created_at: now.toISOString(),
-      });
-      return issueToken(userId, { isEval: false });
+        JSON.stringify(normAllergens),
+        budgetPaise,
+        now.toISOString(),
+      ]);
+      return issueToken(tx, userId, { isEval: false });
     });
 
-    const { token, expiresAt } = tx.immediate();
-    const user = formatUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
+    const user = formatUser(await db.get('SELECT * FROM users WHERE id = ?', [userId]));
     return { user, token, expiresAt };
   }
 
-  function login({ email, password }) {
+  async function login({ email, password }) {
     const normEmail = String(email).trim().toLowerCase();
-    const row = db.prepare('SELECT * FROM users WHERE email = ?').get(normEmail);
+    const row = await db.get('SELECT * FROM users WHERE email = ?', [normEmail]);
     if (!row || !verifyPassword(password, row.password_hash)) {
       throw new AppError(ERROR_CODES.INVALID_CREDENTIALS, 'Invalid email or password.', {
         httpStatus: 401,
       });
     }
-    const { token, expiresAt } = issueToken(row.id, { isEval: false });
+    const { token, expiresAt } = await issueToken(db, row.id, { isEval: false });
     return { user: formatUser(row), token, expiresAt };
   }
 
-  function createEvalUserAndToken({ diet = 'nonveg', allergens = [], city, budget = 1000 }) {
+  async function createEvalUserAndToken({ diet = 'nonveg', allergens = [], city, budget = 1000 }) {
     const now = clock();
     const id = crypto.randomUUID();
     const userId = `eval_${id}`;
@@ -136,38 +145,36 @@ export function createAuthService(db, { clock = defaultClock, tokenTtlDays } = {
     const budgetPaise = Math.round(Number(budget) * 100);
     const randomPass = crypto.randomBytes(24).toString('hex');
 
-    const tx = db.transaction(() => {
-      insertUserStmt.run({
-        id: userId,
+    const { token, expiresAt } = await db.transaction(async (tx) => {
+      await tx.run(INSERT_USER_SQL, [
+        userId,
         email,
-        password_hash: hashPassword(randomPass),
+        hashPassword(randomPass),
         city,
-        address_text: '',
-        lat: null,
-        lng: null,
+        '',
+        null,
+        null,
         diet,
-        allergens_json: JSON.stringify(normAllergens),
-        default_budget_paise: budgetPaise,
-        created_at: now.toISOString(),
-      });
-      return issueToken(userId, { isEval: true });
+        JSON.stringify(normAllergens),
+        budgetPaise,
+        now.toISOString(),
+      ]);
+      return issueToken(tx, userId, { isEval: true });
     });
 
-    const { token, expiresAt } = tx.immediate();
     return { token, expiresAt, userId };
   }
 
-  function authenticateToken(rawToken) {
+  async function authenticateToken(rawToken) {
     if (!rawToken || typeof rawToken !== 'string') return null;
     const tokenHash = hashToken(rawToken);
-    const row = db
-      .prepare(
-        `SELECT t.id AS token_id, t.expires_at, t.is_eval, u.*
-         FROM auth_tokens t
-         JOIN users u ON u.id = t.user_id
-         WHERE t.token_hash = ?`
-      )
-      .get(tokenHash);
+    const row = await db.get(
+      `SELECT t.id AS token_id, t.expires_at, t.is_eval, u.*
+       FROM auth_tokens t
+       JOIN users u ON u.id = t.user_id
+       WHERE t.token_hash = ?`,
+      [tokenHash]
+    );
     if (!row) return null;
     if (new Date(row.expires_at).getTime() <= clock().getTime()) {
       return null;
@@ -179,15 +186,15 @@ export function createAuthService(db, { clock = defaultClock, tokenTtlDays } = {
     };
   }
 
-  function revokeToken(rawToken) {
+  async function revokeToken(rawToken) {
     if (!rawToken) return false;
     const tokenHash = hashToken(rawToken);
-    const res = db.prepare('DELETE FROM auth_tokens WHERE token_hash = ?').run(tokenHash);
+    const res = await db.run('DELETE FROM auth_tokens WHERE token_hash = ?', [tokenHash]);
     return res.changes > 0;
   }
 
-  function updateProfile(userId, patch) {
-    const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  async function updateProfile(userId, patch) {
+    const existing = await db.get('SELECT * FROM users WHERE id = ?', [userId]);
     if (!existing) {
       throw new AppError(ERROR_CODES.NOT_FOUND, 'User not found.', { httpStatus: 404 });
     }
@@ -201,35 +208,35 @@ export function createAuthService(db, { clock = defaultClock, tokenTtlDays } = {
         ? JSON.stringify(normaliseAllergens(patch.allergens))
         : existing.allergens_json;
     const budgetPaise =
-      patch.budget !== undefined ? Math.round(Number(patch.budget) * 100) : existing.default_budget_paise;
+      patch.budget !== undefined
+        ? Math.round(Number(patch.budget) * 100)
+        : Number(existing.default_budget_paise);
 
-    db.prepare(
+    await db.run(
       `UPDATE users
        SET city = ?, address_text = ?, lat = ?, lng = ?, diet = ?, allergens_json = ?, default_budget_paise = ?
-       WHERE id = ?`
-    ).run(city, addressText, lat, lng, diet, allergensJson, budgetPaise, userId);
+       WHERE id = ?`,
+      [city, addressText, lat, lng, diet, allergensJson, budgetPaise, userId]
+    );
 
-    return formatUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
+    return formatUser(await db.get('SELECT * FROM users WHERE id = ?', [userId]));
   }
 
-  function getUserById(userId) {
-    return formatUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
+  async function getUserById(userId) {
+    return formatUser(await db.get('SELECT * FROM users WHERE id = ?', [userId]));
   }
 
-  function deleteEvalUsers() {
-    const evalUserIds = db
-      .prepare('SELECT DISTINCT user_id FROM auth_tokens WHERE is_eval = 1')
-      .all()
-      .map((r) => r.user_id);
-    const tx = db.transaction(() => {
-      db.prepare('DELETE FROM auth_tokens WHERE is_eval = 1').run();
+  async function deleteEvalUsers() {
+    const rows = await db.all('SELECT DISTINCT user_id FROM auth_tokens WHERE is_eval = 1');
+    const evalUserIds = rows.map((r) => r.user_id);
+    await db.transaction(async (tx) => {
+      await tx.run('DELETE FROM auth_tokens WHERE is_eval = 1');
       for (const uid of evalUserIds) {
         if (uid.startsWith('eval_')) {
-          db.prepare('DELETE FROM users WHERE id = ?').run(uid);
+          await tx.run('DELETE FROM users WHERE id = ?', [uid]);
         }
       }
     });
-    tx.immediate();
     return evalUserIds.length;
   }
 

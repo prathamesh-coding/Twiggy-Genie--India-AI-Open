@@ -90,11 +90,12 @@ Open `http://localhost:3000`.
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `3000` | HTTP server port |
-| `SQLITE_PATH` | `data/twiggy.db` | SQLite file path |
+| `DATABASE_URL` | - | PostgreSQL URL (Neon or Supabase). When unset, falls back to SQLite for local dev/tests |
+| `PG_SSL` | auto | Override TLS detection (`true`/`false`); auto-enabled for remote hosts |
+| `SQLITE_PATH` | `data/twiggy.db` | Local SQLite file path (used only when `DATABASE_URL` is unset) |
 | `LLM_PROVIDER` | `groq` | Model provider |
 | `LLM_API_KEY` / `GROQ_API_KEY` | - | API key for Genie and evals |
 | `LLM_MODEL` | `openai/gpt-oss-20b` | Tool-calling model |
-| `LLM_FALLBACK_MODEL` | - | Optional Groq model used when the primary model request fails |
 | `LLM_TPM_LIMIT` | `7500` | 60s sliding-window TPM cap (`0` disables) |
 | `SIM_STEP_SECONDS` | `20` | Order simulator step interval |
 
@@ -104,7 +105,7 @@ Open `http://localhost:3000`.
 npm test
 ```
 
-Runs 10 `node --test` suites (31 tests) covering seeding, allergen synonyms, auth and user isolation, ETA and state machine, guardrails and prompt injections, confirmation tokens and concurrency, MCP over HTTP, 15 hidden-style MCP trap scenarios, TPM rate limiter, SSE order tracking, and the eval judge.
+Runs 10 `node --test` suites (33 tests) covering seeding, allergen synonyms, Postgres placeholder/SSL/error adapters, auth and user isolation, ETA and state machine, guardrails and prompt injections, confirmation tokens and concurrency, MCP over HTTP, 15 hidden-style MCP trap scenarios, TPM rate limiter, SSE order tracking, and the eval judge.
 
 ## Evaluations
 

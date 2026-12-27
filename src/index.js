@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { openDatabase } from './db/index.js';
+import { isDbBusyError, openDatabase } from './db/index.js';
 import { createAuthService } from './auth/service.js';
 import { requireAuth } from './auth/middleware.js';
 import { createConfirmService } from './confirm/service.js';
@@ -17,7 +17,7 @@ import { ERROR_CODES } from './shared/enums.js';
 import { getConfig } from './utils/env.js';
 import { logger } from './utils/logger.js';
 
-export function createApp({
+export async function createApp({
   dbPath,
   clock,
   simStepSeconds,
@@ -28,7 +28,7 @@ export function createApp({
   mcpUrl = null,
 } = {}) {
   const cfg = getConfig();
-  const db = openDatabase(dbPath || cfg.sqlitePath);
+  const db = await openDatabase(dbPath);
   const authService = createAuthService(db, { clock });
   const confirmService = createConfirmService(db, {
     clock,
@@ -87,8 +87,8 @@ export function createApp({
     try {
       const serverPort = req.socket?.localPort || cfg.port;
       const effectiveMcpUrl = mcpUrl || `http://127.0.0.1:${serverPort}/mcp`;
-      const preferenceSummary = commerceService.getPreferenceSummary(req.auth.user.id);
-      const pendingPreview = commerceService.getActiveConfirmationForCart(req.auth.user.id);
+      const preferenceSummary = await commerceService.getPreferenceSummary(req.auth.user.id);
+      const pendingPreview = await commerceService.getActiveConfirmationForCart(req.auth.user.id);
 
       const outcome = await runGenieTurnStream({
         user: req.auth.user,
@@ -101,8 +101,7 @@ export function createApp({
         onEvent: writeEvent,
       });
 
-      // Always send final cart snapshot to keep UI strictly synced
-      const latestCart = commerceService.viewCart(req.auth.user.id);
+      const latestCart = await commerceService.viewCart(req.auth.user.id);
       writeEvent({ type: 'cart', cart: latestCart });
       writeEvent({
         type: 'done',
@@ -146,7 +145,7 @@ export function createApp({
     if (err instanceof AppError) {
       return res.status(err.httpStatus).json({ error: err.toJSON() });
     }
-    if (err?.code === 'SQLITE_BUSY' || err?.code === 'SQLITE_LOCKED') {
+    if (isDbBusyError(err)) {
       return res.status(503).json({
         error: {
           code: ERROR_CODES.DB_BUSY,
@@ -171,9 +170,9 @@ export function createApp({
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const cfg = getConfig();
-  const { app, db, simulator } = createApp();
+  const { app, db, simulator } = await createApp();
   const server = app.listen(cfg.port, () => {
-    logger.success(`Twiggy Genie server listening on http://localhost:${cfg.port}`);
+    logger.success(`Twiggy Genie server listening on http://localhost:${cfg.port} (db=${db.dialect})`);
     logger.info(`MCP endpoint ready at http://localhost:${cfg.port}/mcp`);
     simulator.start();
   });
@@ -181,8 +180,8 @@ if (isMain) {
   const shutdown = () => {
     logger.info('Shutting down gracefully');
     simulator.stop();
-    server.close(() => {
-      db.close();
+    server.close(async () => {
+      await db.close();
       process.exit(0);
     });
   };

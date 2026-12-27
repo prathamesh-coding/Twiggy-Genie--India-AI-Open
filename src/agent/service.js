@@ -6,11 +6,10 @@ import { getSharedTpmLimiter, wrapModelWithTpmLimiter } from './tpmLimiter.js';
 import { getConfig } from '../utils/env.js';
 import { AppError } from '../shared/errors.js';
 import { ERROR_CODES } from '../shared/enums.js';
-import { logger } from '../utils/logger.js';
 
 export const MAX_TOOL_CALLS_PER_TURN = 12;
 
-export function resolveLanguageModel(config = getConfig(), requestedModelId = config.llmModel) {
+export function resolveLanguageModel(config = getConfig()) {
   if (!config.llmApiKey) {
     throw new AppError(
       ERROR_CODES.LLM_ERROR,
@@ -21,7 +20,7 @@ export function resolveLanguageModel(config = getConfig(), requestedModelId = co
 
   if (config.llmProvider === 'groq') {
     const groq = createGroq({ apiKey: config.llmApiKey });
-    const modelId = requestedModelId || 'openai/gpt-oss-20b';
+    const modelId = config.llmModel || 'openai/gpt-oss-20b';
     return {
       model: groq(modelId),
       provider: 'groq',
@@ -34,53 +33,6 @@ export function resolveLanguageModel(config = getConfig(), requestedModelId = co
     `Unsupported LLM_PROVIDER "${config.llmProvider}". Currently configured provider adapter: groq.`,
     { httpStatus: 500, retryable: false }
   );
-}
-
-export function createFallbackLanguageModel(primaryModel, fallbackModel, onFallback) {
-  if (!fallbackModel) return primaryModel;
-
-  async function callWithFallback(method, params) {
-    try {
-      return await primaryModel[method].call(primaryModel, params);
-    } catch (primaryError) {
-      if (params?.abortSignal?.aborted) throw primaryError;
-      onFallback?.(primaryError);
-      return fallbackModel[method].call(fallbackModel, params);
-    }
-  }
-
-  return {
-    ...primaryModel,
-    doGenerate: (params) => callWithFallback('doGenerate', params),
-    doStream: (params) => callWithFallback('doStream', params),
-  };
-}
-
-function createConfiguredModel(config, modelOverride, limiter, { onFallback, limiterOptions } = {}) {
-  const resolvedPrimary = modelOverride
-    ? { model: modelOverride, modelId: 'override', provider: 'override' }
-    : resolveLanguageModel(config);
-  const primaryWithLimiter = wrapModelWithTpmLimiter(resolvedPrimary.model, limiter, limiterOptions);
-  const fallbackModelId = modelOverride ? '' : config.llmFallbackModel;
-  if (!fallbackModelId || fallbackModelId === config.llmModel) {
-    return { model: primaryWithLimiter, modelId: resolvedPrimary.modelId, provider: resolvedPrimary.provider };
-  }
-
-  const fallback = resolveLanguageModel(config, fallbackModelId);
-  const fallbackWithLimiter = wrapModelWithTpmLimiter(fallback.model, limiter, limiterOptions);
-  return {
-    model: createFallbackLanguageModel(primaryWithLimiter, fallbackWithLimiter, (error) => {
-      logger.warn('Primary LLM model failed; switching to fallback', {
-        primaryModel: resolvedPrimary.modelId,
-        fallbackModel: fallbackModelId,
-        statusCode: error?.statusCode ?? error?.status,
-        code: error?.code,
-      });
-      onFallback?.(error, fallbackModelId);
-    }),
-    modelId: resolvedPrimary.modelId,
-    provider: resolvedPrimary.provider,
-  };
 }
 
 export async function runGenieTurnStream({
@@ -98,29 +50,21 @@ export async function runGenieTurnStream({
 }) {
   const cfg = getConfig();
   const targetMcpUrl = mcpUrl || cfg.mcpUrl;
+  const baseModel = modelOverride || resolveLanguageModel(cfg).model;
   const activeLimiter = modelOverride ? tpmLimiter : tpmLimiter || getSharedTpmLimiter(cfg.llmTpmLimit);
-  const { model } = createConfiguredModel(cfg, modelOverride, activeLimiter, {
-    onFallback: (_error, fallbackModelId) => {
+  const model = wrapModelWithTpmLimiter(baseModel, activeLimiter, {
+    onWait: ({ waitMs, usedTokens, tpmLimit, retryAttempt }) => {
+      const waitSec = Math.max(1, Math.ceil(waitMs / 1000));
       onEvent?.({
         type: 'status',
-        phase: 'fallback',
-        message: `Primary model unavailable; switching to ${fallbackModelId}...`,
+        phase: 'rate_limit',
+        waitMs,
+        usedTokens,
+        tpmLimit,
+        message: retryAttempt
+          ? `Rate limit hit; retrying in ~${waitSec}s...`
+          : `Pacing request for rate limit (~${waitSec}s)...`,
       });
-    },
-    limiterOptions: {
-      onWait: ({ waitMs, usedTokens, tpmLimit, retryAttempt }) => {
-        const waitSec = Math.max(1, Math.ceil(waitMs / 1000));
-        onEvent?.({
-          type: 'status',
-          phase: 'rate_limit',
-          waitMs,
-          usedTokens,
-          tpmLimit,
-          message: retryAttempt
-            ? `Rate limit hit; retrying in ~${waitSec}s...`
-            : `Pacing request for rate limit (~${waitSec}s)...`,
-        });
-      },
     },
   });
 
@@ -219,13 +163,12 @@ export async function runGenieTurnOnce({
 }) {
   const cfg = getConfig();
   const targetMcpUrl = mcpUrl || cfg.mcpUrl;
+  const resolved = modelOverride
+    ? { model: modelOverride, provider: 'override', modelId: 'override' }
+    : resolveLanguageModel(cfg);
+  const { provider, modelId } = resolved;
   const activeLimiter = modelOverride ? tpmLimiter : tpmLimiter || getSharedTpmLimiter(cfg.llmTpmLimit);
-  let modelId = modelOverride ? 'override' : cfg.llmModel || 'openai/gpt-oss-20b';
-  const { model, provider } = createConfiguredModel(cfg, modelOverride, activeLimiter, {
-    onFallback: (_error, fallbackModelId) => {
-      modelId = fallbackModelId;
-    },
-  });
+  const model = wrapModelWithTpmLimiter(resolved.model, activeLimiter);
 
   const { client: mcpClient, transport } = await connectMcpClient({
     mcpUrl: targetMcpUrl,

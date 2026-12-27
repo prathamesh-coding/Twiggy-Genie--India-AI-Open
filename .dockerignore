@@ -1,0 +1,10 @@
+node_modules
+.git
+.env
+*.env
+!.env.example
+data/twiggy.db
+data/twiggy.db-wal
+data/twiggy.db-shm
+logs
+*.log

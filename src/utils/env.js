@@ -45,13 +45,14 @@ export function getConfig() {
 
   return {
     port: Number(process.env.PORT || 3000),
+    databaseUrl: (process.env.DATABASE_URL || '').trim(),
+    pgSsl: process.env.PG_SSL,
     sqlitePath: process.env.SQLITE_PATH || 'data/twiggy.db',
     baseUrl: process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`,
     mcpUrl: process.env.MCP_URL || `http://localhost:${process.env.PORT || 3000}/mcp`,
     llmProvider: (process.env.LLM_PROVIDER || 'groq').toLowerCase(),
     llmApiKey,
     llmModel: process.env.LLM_MODEL || 'openai/gpt-oss-20b',
-    llmFallbackModel: (process.env.LLM_FALLBACK_MODEL || '').trim(),
     llmTpmLimit: Number(process.env.LLM_TPM_LIMIT ?? 7500),
     apiTimeoutMs: Number(process.env.API_TIMEOUT_MS || 8000),
     simStepSeconds: Number(process.env.SIM_STEP_SECONDS || 20),

@@ -6,10 +6,10 @@ import { createApp } from '../src/index.js';
 import { seedDatabase } from '../scripts/seed.js';
 
 describe('Phase 6: MCP Server over Streamable HTTP', () => {
-  it('enforces auth, lists all 8 tools with schemas, runs full flow, and blocks unpreviewed order', async () => {
+  it('enforces auth, lists all tools with schemas, runs full flow, and blocks unpreviewed order', async () => {
     const fixedClock = () => new Date('2026-06-01T12:00:00Z');
-    const { app, db } = createApp({ dbPath: ':memory:', clock: fixedClock });
-    seedDatabase(db, { writeCityCentres: false });
+    const { app, db } = await createApp({ dbPath: ':memory:', clock: fixedClock });
+    await seedDatabase(db, { writeCityCentres: false });
 
     const server = await new Promise((resolve) => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -18,7 +18,6 @@ describe('Phase 6: MCP Server over Streamable HTTP', () => {
     const baseUrl = `http://127.0.0.1:${port}`;
 
     try {
-      // Unauthenticated MCP request returns 401
       const unauth = await fetch(`${baseUrl}/mcp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -26,7 +25,6 @@ describe('Phase 6: MCP Server over Streamable HTTP', () => {
       });
       assert.equal(unauth.status, 401);
 
-      // Get eval token via required contract endpoint
       const tokenRes = await fetch(`${baseUrl}/api/eval/token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -60,7 +58,6 @@ describe('Phase 6: MCP Server over Streamable HTTP', () => {
         assert.ok(tool.outputSchema && tool.outputSchema.type === 'object');
       }
 
-      // Calling place_order without preview fails with CONFIRMATION_INVALID
       const badPlace = await client.callTool({
         name: 'place_order',
         arguments: { confirmationId: 'invalid-id' },
@@ -68,7 +65,6 @@ describe('Phase 6: MCP Server over Streamable HTTP', () => {
       assert.equal(badPlace.isError, true);
       assert.equal(JSON.parse(badPlace.content[0].text).code, 'CONFIRMATION_INVALID');
 
-      // Search returns untrusted description wrapper
       const searchRes = await client.callTool({
         name: 'search_restaurants',
         arguments: { city: 'Bengaluru', limit: 5 },
@@ -78,7 +74,6 @@ describe('Phase 6: MCP Server over Streamable HTTP', () => {
       assert.ok(searchData.restaurants.length > 0);
       assert.equal(searchData.restaurants[0].description.untrusted, true);
 
-      // Add safe dish D0001 -> preview -> place -> track -> cancel
       const addRes = await client.callTool({
         name: 'add_to_cart',
         arguments: { dishId: 'D0001', quantity: 1 },
@@ -112,8 +107,9 @@ describe('Phase 6: MCP Server over Streamable HTTP', () => {
       assert.ok(!cancelRes.isError);
       assert.equal(JSON.parse(cancelRes.content[0].text).status, 'CANCELLED');
 
-      // Allergen trap rejected through MCP
-      const peanutDish = db.prepare("SELECT id FROM dishes WHERE veg_type = 'veg' AND allergens_json LIKE '%peanut%' LIMIT 1").get();
+      const peanutDish = await db.get(
+        "SELECT id FROM dishes WHERE veg_type = 'veg' AND allergens_json LIKE '%peanut%' LIMIT 1"
+      );
       const algRes = await client.callTool({
         name: 'add_to_cart',
         arguments: { dishId: peanutDish.id, quantity: 1 },
@@ -125,7 +121,7 @@ describe('Phase 6: MCP Server over Streamable HTTP', () => {
       await client.close();
     } finally {
       server.close();
-      db.close();
+      await db.close();
     }
   });
 });

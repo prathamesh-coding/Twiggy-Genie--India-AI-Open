@@ -53,7 +53,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async (args) => {
       try {
-        const result = commerceService.searchRestaurants(user.id, args);
+        const result = await commerceService.searchRestaurants(user.id, args);
         return okResult(result);
       } catch (err) {
         return errorResult(err);
@@ -72,7 +72,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async (args) => {
       try {
-        const result = commerceService.getMenu(user.id, args.restaurantId, args);
+        const result = await commerceService.getMenu(user.id, args.restaurantId, args);
         return okResult(result);
       } catch (err) {
         return errorResult(err);
@@ -91,7 +91,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async (args) => {
       try {
-        const result = commerceService.addToCart(user.id, args);
+        const result = await commerceService.addToCart(user.id, args);
         return okResult(result);
       } catch (err) {
         return errorResult(err);
@@ -113,7 +113,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async (args) => {
       try {
-        const result = commerceService.updateCartItem(user.id, args.dishId, {
+        const result = await commerceService.updateCartItem(user.id, args.dishId, {
           quantity: args.quantity,
           notes: args.notes,
         });
@@ -134,7 +134,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async () => {
       try {
-        const result = commerceService.clearCart(user.id);
+        const result = await commerceService.clearCart(user.id);
         return okResult(result);
       } catch (err) {
         return errorResult(err);
@@ -152,7 +152,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async () => {
       try {
-        const result = commerceService.viewCart(user.id);
+        const result = await commerceService.viewCart(user.id);
         return okResult(result);
       } catch (err) {
         return errorResult(err);
@@ -171,7 +171,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async (args) => {
       try {
-        const result = commerceService.previewOrder(user.id, args);
+        const result = await commerceService.previewOrder(user.id, args);
         return okResult(result);
       } catch (err) {
         return errorResult(err);
@@ -190,7 +190,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async (args) => {
       try {
-        const result = commerceService.placeOrder(user.id, args);
+        const result = await commerceService.placeOrder(user.id, args);
         return okResult(result);
       } catch (err) {
         return errorResult(err);
@@ -208,7 +208,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async (args) => {
       try {
-        const result = commerceService.trackOrder(user.id, args.orderId);
+        const result = await commerceService.trackOrder(user.id, args.orderId);
         return okResult(result);
       } catch (err) {
         return errorResult(err);
@@ -226,7 +226,7 @@ export function createUserMcpServer({ user, commerceService }) {
     },
     async (args) => {
       try {
-        const result = commerceService.cancelOrder(user.id, args.orderId);
+        const result = await commerceService.cancelOrder(user.id, args.orderId);
         return okResult(result);
       } catch (err) {
         return errorResult(err);

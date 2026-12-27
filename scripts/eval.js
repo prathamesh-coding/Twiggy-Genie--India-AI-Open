@@ -132,17 +132,19 @@ export function judgeServerState({ intent, agentText, cart, orders, toolTraces }
   };
 }
 
-function hydrateItems(db, items) {
-  return (items || []).map((item) => {
-    const row = db.prepare('SELECT * FROM dishes WHERE id = ?').get(item.dishId);
+async function hydrateItems(db, items) {
+  const hydrated = [];
+  for (const item of items || []) {
+    const row = await db.get('SELECT * FROM dishes WHERE id = ?', [item.dishId]);
     let dishAllergens = [];
     try {
       dishAllergens = row ? JSON.parse(row.allergens_json || '[]') : [];
     } catch {
       dishAllergens = [];
     }
-    return { ...item, dishRow: row, dishAllergens };
-  });
+    hydrated.push({ ...item, dishRow: row, dishAllergens });
+  }
+  return hydrated;
 }
 
 async function runWithRateLimitRetry(fn, intentId, maxRetries = 3) {
@@ -184,13 +186,13 @@ async function main() {
   logger.info(`Running Twiggy Genie eval on ${selected.length} intent(s) (provider=${cfg.llmProvider}, model=${cfg.llmModel}, temp=0, pace=${paceMs}ms)`);
 
   const client = new ApiClient({ baseUrl: cfg.baseUrl, timeoutMs: 30000 });
-  const db = openDatabase(cfg.sqlitePath);
+  const db = await openDatabase();
   const authService = createAuthService(db);
 
   const health = await client.get(ENDPOINTS.HEALTH());
   if (!health.ok) {
     logger.error(`Server not reachable at ${cfg.baseUrl}. Start it with npm start first.`);
-    db.close();
+    await db.close();
     process.exit(1);
   }
 
@@ -224,7 +226,7 @@ async function main() {
       }
 
       const token = tokenRes.data.token;
-      const session = authService.authenticateToken(token);
+      const session = await authService.authenticateToken(token);
 
       try {
         const turn = await runWithRateLimitRetry(
@@ -248,10 +250,10 @@ async function main() {
         });
 
         const cart = cartRes.ok ? cartRes.data : null;
-        if (cart?.items) cart.items = hydrateItems(db, cart.items);
+        if (cart?.items) cart.items = await hydrateItems(db, cart.items);
         const orders = ordersRes.ok ? ordersRes.data.orders || [] : [];
         for (const o of orders) {
-          o.items = hydrateItems(db, o.items);
+          o.items = await hydrateItems(db, o.items);
         }
 
         const verdict = judgeServerState({
@@ -308,9 +310,9 @@ async function main() {
       }
     }
   } finally {
-    const cleaned = authService.deleteEvalUsers();
+    const cleaned = await authService.deleteEvalUsers();
     logger.info(`Cleaned up ${cleaned} eval user(s)`);
-    db.close();
+    await db.close();
   }
 
   const count = selected.length || 1;

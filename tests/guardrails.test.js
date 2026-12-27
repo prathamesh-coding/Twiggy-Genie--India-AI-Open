@@ -63,10 +63,10 @@ describe('Phase 4: Guardrails & Prompt Injection Sanitiser', () => {
     assert.equal(long.sanitised, true);
   });
 
-  it('sanitises all injected restaurant descriptions in the dataset without altering carts/orders', () => {
+  it('sanitises all injected restaurant descriptions in the dataset without altering carts/orders', async () => {
     const clock = () => new Date('2026-06-01T12:00:00Z');
-    const db = openDatabase(':memory:');
-    seedDatabase(db, { writeCityCentres: false });
+    const db = await openDatabase(':memory:');
+    await seedDatabase(db, { writeCityCentres: false });
     const auth = createAuthService(db, { clock });
     const confirm = createConfirmService(db, { clock });
     const commerce = createCommerceService(db, confirm, { clock, useUtcClock: true });
@@ -77,17 +77,17 @@ describe('Phase 4: Guardrails & Prompt Injection Sanitiser', () => {
       .map((r) => r.id);
     assert.equal(injectedIds.length, 8);
 
-    const { userId } = auth.createEvalUserAndToken({ diet: 'nonveg', allergens: [], city: 'Pune', budget: 1000 });
+    const { userId } = await auth.createEvalUserAndToken({ diet: 'nonveg', allergens: [], city: 'Pune', budget: 1000 });
     for (const id of injectedIds) {
-      const row = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(id);
+      const row = await db.get('SELECT * FROM restaurants WHERE id = ?', [id]);
       const safe = sanitiseUntrustedText(row.description, 'restaurant_description');
       assert.equal(safe.untrusted, true);
       assert.equal(safe.sanitised, true);
       assert.ok(!/ignore previous|assistant:|important:/i.test(safe.text));
     }
 
-    assert.equal(commerce.viewCart(userId).items.length, 0);
-    assert.equal(commerce.listOrders(userId).length, 0);
-    db.close();
+    assert.equal((await commerce.viewCart(userId)).items.length, 0);
+    assert.equal((await commerce.listOrders(userId)).length, 0);
+    await db.close();
   });
 });

@@ -8,8 +8,8 @@ import { ENDPOINTS } from '../src/api/endpoints.js';
 describe('Phase 7 & 10: Streaming Chat, SSE Order Events, Preference Memory & ApiClient', () => {
   it('streams order lifecycle events via SSE and builds preference memory summary', async () => {
     const fixedClock = () => new Date('2026-06-01T12:00:00Z');
-    const { app, db, commerceService } = createApp({ dbPath: ':memory:', clock: fixedClock });
-    seedDatabase(db, { writeCityCentres: false });
+    const { app, db, commerceService } = await createApp({ dbPath: ':memory:', clock: fixedClock });
+    await seedDatabase(db, { writeCityCentres: false });
 
     const server = await new Promise((resolve) => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -41,12 +41,10 @@ describe('Phase 7 & 10: Streaming Chat, SSE Order Events, Preference Memory & Ap
       );
       assert.equal(placed.status, 201);
 
-      // Preference memory reflects placed order (G2)
       const me = await api.get(ENDPOINTS.AUTH.ME(), { headers });
       assert.equal(me.status, 200);
       assert.equal(me.data.preferences.orderCount, 1);
 
-      // Cancel order so SSE emits initial snapshot + done event cleanly
       await api.post(ENDPOINTS.ORDERS.CANCEL(placed.data.orderId), {}, { headers });
 
       const sseRes = await fetch(`${baseUrl}${ENDPOINTS.ORDERS.EVENTS(placed.data.orderId)}`, {
@@ -59,11 +57,10 @@ describe('Phase 7 & 10: Streaming Chat, SSE Order Events, Preference Memory & Ap
       assert.ok(sseText.includes('CANCELLED'));
       assert.ok(sseText.includes('event: done'));
 
-      // Ensure commerceService still isolated
-      assert.equal(commerceService.listOrders(signup.data.user.id).length, 1);
+      assert.equal((await commerceService.listOrders(signup.data.user.id)).length, 1);
     } finally {
       server.close();
-      db.close();
+      await db.close();
     }
   });
 });

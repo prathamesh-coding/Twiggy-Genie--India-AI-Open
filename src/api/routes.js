@@ -51,7 +51,7 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
     '/auth/signup',
     asyncHandler(async (req, res) => {
       const input = parseOrThrow(SignupSchema, req.body);
-      const { user, token, expiresAt } = authService.signup(input);
+      const { user, token, expiresAt } = await authService.signup(input);
       setSessionCookie(res, token, expiresAt);
       res.status(201).json({ user, token, expiresAt });
     })
@@ -61,7 +61,7 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
     '/auth/login',
     asyncHandler(async (req, res) => {
       const input = parseOrThrow(LoginSchema, req.body);
-      const { user, token, expiresAt } = authService.login(input);
+      const { user, token, expiresAt } = await authService.login(input);
       setSessionCookie(res, token, expiresAt);
       res.json({ user, token, expiresAt });
     })
@@ -71,23 +71,27 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
     '/auth/logout',
     authAny,
     asyncHandler(async (req, res) => {
-      authService.revokeToken(req.bearerToken);
+      await authService.revokeToken(req.bearerToken);
       clearSessionCookie(res);
       res.json({ ok: true });
     })
   );
 
-  router.get('/auth/me', authAny, (req, res) => {
-    const prefs = commerceService.getPreferenceSummary(req.auth.user.id);
-    res.json({ user: req.auth.user, preferences: prefs });
-  });
+  router.get(
+    '/auth/me',
+    authAny,
+    asyncHandler(async (req, res) => {
+      const prefs = await commerceService.getPreferenceSummary(req.auth.user.id);
+      res.json({ user: req.auth.user, preferences: prefs });
+    })
+  );
 
   router.patch(
     '/auth/profile',
     authAny,
     asyncHandler(async (req, res) => {
       const patch = parseOrThrow(ProfileUpdateSchema, req.body);
-      const user = authService.updateProfile(req.auth.user.id, patch);
+      const user = await authService.updateProfile(req.auth.user.id, patch);
       res.json({ user });
     })
   );
@@ -97,7 +101,7 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
     '/eval/token',
     asyncHandler(async (req, res) => {
       const input = parseOrThrow(EvalTokenSchema, req.body);
-      const { token } = authService.createEvalUserAndToken(input);
+      const { token } = await authService.createEvalUserAndToken(input);
       logger.info(`Issued eval token for city=${input.city} diet=${input.diet}`);
       res.status(201).json({ token });
     })
@@ -122,7 +126,7 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
         limit: req.query.limit !== undefined ? Number(req.query.limit) : 15,
       };
       const filters = parseOrThrow(SearchRestaurantsInputSchema, raw);
-      res.json(commerceService.searchRestaurants(req.auth.user.id, filters));
+      res.json(await commerceService.searchRestaurants(req.auth.user.id, filters));
     })
   );
 
@@ -140,17 +144,27 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
         query: req.query.query,
       };
       const input = parseOrThrow(GetMenuInputSchema, raw);
-      res.json(commerceService.getMenu(req.auth.user.id, input.restaurantId, input));
+      res.json(await commerceService.getMenu(req.auth.user.id, input.restaurantId, input));
     })
   );
 
-  router.get('/cart', authAny, limiter, (req, res) => {
-    res.json(commerceService.viewCart(req.auth.user.id));
-  });
+  router.get(
+    '/cart',
+    authAny,
+    limiter,
+    asyncHandler(async (req, res) => {
+      res.json(await commerceService.viewCart(req.auth.user.id));
+    })
+  );
 
-  router.get('/carts/:id', authAny, limiter, (req, res) => {
-    res.json(commerceService.getCartById(req.auth.user.id, req.params.id));
-  });
+  router.get(
+    '/carts/:id',
+    authAny,
+    limiter,
+    asyncHandler(async (req, res) => {
+      res.json(await commerceService.getCartById(req.auth.user.id, req.params.id));
+    })
+  );
 
   router.post(
     '/cart/items',
@@ -158,7 +172,7 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
     limiter,
     asyncHandler(async (req, res) => {
       const input = parseOrThrow(AddToCartInputSchema, req.body);
-      res.status(201).json(commerceService.addToCart(req.auth.user.id, input));
+      res.status(201).json(await commerceService.addToCart(req.auth.user.id, input));
     })
   );
 
@@ -168,13 +182,18 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
     limiter,
     asyncHandler(async (req, res) => {
       const input = parseOrThrow(UpdateCartItemInputSchema, req.body);
-      res.json(commerceService.updateCartItem(req.auth.user.id, req.params.dishId, input));
+      res.json(await commerceService.updateCartItem(req.auth.user.id, req.params.dishId, input));
     })
   );
 
-  router.delete('/cart', authAny, limiter, (req, res) => {
-    res.json(commerceService.clearCart(req.auth.user.id));
-  });
+  router.delete(
+    '/cart',
+    authAny,
+    limiter,
+    asyncHandler(async (req, res) => {
+      res.json(await commerceService.clearCart(req.auth.user.id));
+    })
+  );
 
   router.post(
     '/cart/preview',
@@ -182,14 +201,19 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
     limiter,
     asyncHandler(async (req, res) => {
       const input = parseOrThrow(PreviewOrderInputSchema, req.body || {});
-      res.json(commerceService.previewOrder(req.auth.user.id, input));
+      res.json(await commerceService.previewOrder(req.auth.user.id, input));
     })
   );
 
-  router.get('/orders', authAny, limiter, (req, res) => {
-    const limit = Math.min(50, Math.max(1, Number(req.query.limit || 20)));
-    res.json({ orders: commerceService.listOrders(req.auth.user.id, { limit }) });
-  });
+  router.get(
+    '/orders',
+    authAny,
+    limiter,
+    asyncHandler(async (req, res) => {
+      const limit = Math.min(50, Math.max(1, Number(req.query.limit || 20)));
+      res.json({ orders: await commerceService.listOrders(req.auth.user.id, { limit }) });
+    })
+  );
 
   router.post(
     '/orders',
@@ -197,26 +221,41 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
     limiter,
     asyncHandler(async (req, res) => {
       const input = parseOrThrow(PlaceOrderInputSchema, req.body);
-      res.status(201).json(commerceService.placeOrder(req.auth.user.id, input));
+      res.status(201).json(await commerceService.placeOrder(req.auth.user.id, input));
     })
   );
 
-  router.get('/orders/:id', authAny, limiter, (req, res) => {
-    res.json(commerceService.trackOrder(req.auth.user.id, req.params.id));
-  });
+  router.get(
+    '/orders/:id',
+    authAny,
+    limiter,
+    asyncHandler(async (req, res) => {
+      res.json(await commerceService.trackOrder(req.auth.user.id, req.params.id));
+    })
+  );
 
-  router.post('/orders/:id/cancel', authAny, limiter, (req, res) => {
-    res.json(commerceService.cancelOrder(req.auth.user.id, req.params.id));
-  });
+  router.post(
+    '/orders/:id/cancel',
+    authAny,
+    limiter,
+    asyncHandler(async (req, res) => {
+      res.json(await commerceService.cancelOrder(req.auth.user.id, req.params.id));
+    })
+  );
 
   // G3: Live order tracking via Server-Sent Events (SSE)
-  router.get('/orders/:id/events', authAny, (req, res) => {
+  router.get('/orders/:id/events', authAny, async (req, res) => {
     let initial;
     try {
-      initial = commerceService.trackOrder(req.auth.user.id, req.params.id);
+      initial = await commerceService.trackOrder(req.auth.user.id, req.params.id);
     } catch (err) {
       const status = err instanceof AppError ? err.httpStatus : 500;
-      return res.status(status).json({ error: err instanceof AppError ? err.toJSON() : { code: 'INTERNAL_ERROR', message: err.message, retryable: false } });
+      return res.status(status).json({
+        error:
+          err instanceof AppError
+            ? err.toJSON()
+            : { code: 'INTERNAL_ERROR', message: err.message, retryable: false },
+      });
     }
 
     res.setHeader('Content-Type', 'text/event-stream');
@@ -224,12 +263,22 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
     res.setHeader('Connection', 'keep-alive');
     if (res.flushHeaders) res.flushHeaders();
 
-    let lastEventCount = -1;
-    let lastStatus = '';
+    let lastEventCount = initial.events.length;
+    let lastStatus = initial.status;
+    let polling = false;
 
-    const sendSnapshot = () => {
+    res.write(`event: order\ndata: ${JSON.stringify(initial)}\n\n`);
+
+    if (initial.status === 'DELIVERED' || initial.status === 'CANCELLED') {
+      res.write(`event: done\ndata: ${JSON.stringify({ status: initial.status })}\n\n`);
+      return res.end();
+    }
+
+    const interval = setInterval(async () => {
+      if (polling || res.writableEnded) return;
+      polling = true;
       try {
-        const order = commerceService.trackOrder(req.auth.user.id, req.params.id);
+        const order = await commerceService.trackOrder(req.auth.user.id, req.params.id);
         if (order.events.length !== lastEventCount || order.status !== lastStatus) {
           lastEventCount = order.events.length;
           lastStatus = order.status;
@@ -243,19 +292,11 @@ export function createApiRouter({ authService, commerceService, rateLimitPerMinu
       } catch {
         clearInterval(interval);
         res.end();
+      } finally {
+        polling = false;
       }
-    };
+    }, 2000);
 
-    lastEventCount = initial.events.length;
-    lastStatus = initial.status;
-    res.write(`event: order\ndata: ${JSON.stringify(initial)}\n\n`);
-
-    if (initial.status === 'DELIVERED' || initial.status === 'CANCELLED') {
-      res.write(`event: done\ndata: ${JSON.stringify({ status: initial.status })}\n\n`);
-      return res.end();
-    }
-
-    const interval = setInterval(sendSnapshot, 2000);
     req.on('close', () => {
       clearInterval(interval);
     });
