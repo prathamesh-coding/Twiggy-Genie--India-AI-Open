@@ -94,6 +94,7 @@ Open `http://localhost:3000`.
 | `LLM_PROVIDER` | `groq` | Model provider |
 | `LLM_API_KEY` / `GROQ_API_KEY` | - | API key for Genie and evals |
 | `LLM_MODEL` | `openai/gpt-oss-20b` | Tool-calling model |
+| `LLM_FALLBACK_MODEL` | - | Optional Groq model used when the primary model request fails |
 | `LLM_TPM_LIMIT` | `7500` | 60s sliding-window TPM cap (`0` disables) |
 | `SIM_STEP_SECONDS` | `20` | Order simulator step interval |
 

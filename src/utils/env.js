@@ -51,6 +51,7 @@ export function getConfig() {
     llmProvider: (process.env.LLM_PROVIDER || 'groq').toLowerCase(),
     llmApiKey,
     llmModel: process.env.LLM_MODEL || 'openai/gpt-oss-20b',
+    llmFallbackModel: (process.env.LLM_FALLBACK_MODEL || '').trim(),
     llmTpmLimit: Number(process.env.LLM_TPM_LIMIT ?? 7500),
     apiTimeoutMs: Number(process.env.API_TIMEOUT_MS || 8000),
     simStepSeconds: Number(process.env.SIM_STEP_SECONDS || 20),
