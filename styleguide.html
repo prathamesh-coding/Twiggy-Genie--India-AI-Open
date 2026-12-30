@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Twiggy Genie Style Guide</title>
+<style>
+/* ==========================================================
+   TOKENS. Implement these exactly in src/ui/style.css.
+   Components must use var(--token) only. No raw hex in components.
+   ========================================================== */
+:root {
+  --bg: #0f1117;
+  --surface: #161b22;
+  --surface-2: #1c2129;
+  --border: #30363d;
+  --border-strong: #484f58;
+  --text: #f0f6fc;
+  --muted: #8b949e;
+
+  --ok: #238636;          /* fill only, with --text-on-fill */
+  --ok-text: #3fb950;     /* text and icons on dark surfaces */
+  --action: #2f81f7;      /* fill only */
+  --action-text: #58a6ff; /* links and text on dark surfaces */
+  --error: #f85149;
+  --warn: #d29922;
+
+  --veg: #2ea043;
+  --egg: #d4a72c;
+  --nonveg: #a5532b;
+  --text-on-fill: #ffffff;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+
+  --r1: 4px;
+  --r2: 6px;
+
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-base: 13px;
+  --fs-md: 14px;
+  --lh: 1.4;
+
+  --font: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, Consolas, "SFMono-Regular", monospace;
+
+  --motion: 100ms;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--action-text);
+}
+
+/* ==========================================================
+   BASE
+   ========================================================== */
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font: var(--fs-base)/var(--lh) var(--font);
+  font-variant-numeric: tabular-nums;
+  padding: var(--s4);
+}
+h1, h2, h3 { margin: 0; font-weight: 600; }
+h1 { font-size: 18px; }
+h2 { font-size: var(--fs-md); margin-bottom: var(--s3); padding-bottom: var(--s2); border-bottom: 1px solid var(--border); }
+h3 { font-size: var(--fs-base); margin: var(--s3) 0 var(--s2); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-size: var(--fs-xs); }
+p { margin: 0 0 var(--s2); }
+code, .mono { font-family: var(--mono); font-size: var(--fs-sm); }
+section { margin-bottom: var(--s4); }
+.muted { color: var(--muted); }
+.row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.stack { display: flex; flex-direction: column; gap: var(--s2); }
+.grid { display: grid; gap: var(--s3); }
+.demo {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: var(--s3);
+}
+table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+th, td { text-align: left; padding: var(--s2); border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
+td code { color: var(--action-text); }
+
+/* swatches */
+.swatch { display: flex; align-items: center; gap: var(--s2); }
+.swatch i { width: 28px; height: 28px; border-radius: var(--r1); border: 1px solid var(--border); flex: none; }
+
+/* ==========================================================
+   BUTTONS
+   ========================================================== */
+.btn {
+  font: inherit; font-size: var(--fs-base); line-height: 1;
+  padding: 6px 12px; border-radius: var(--r1);
+  border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text);
+  cursor: pointer;
+  transition: background var(--motion), border-color var(--motion);
+}
+.btn:hover { border-color: var(--border-strong); }
+.btn:focus-visible { outline: none; box-shadow: var(--focus); }
+.btn:disabled { color: var(--muted); cursor: not-allowed; border-color: var(--border); background: var(--surface); }
+.btn-primary { background: var(--action); border-color: var(--action); color: var(--text-on-fill); font-weight: 500; }
+.btn-primary:hover { background: #3a8ef8; border-color: #3a8ef8; }
+.btn-confirm { background: var(--ok); border-color: var(--ok); color: var(--text-on-fill); font-weight: 500; }
+.btn-confirm:hover { background: #2b9a3e; border-color: #2b9a3e; }
+.btn-danger { color: var(--error); background: transparent; border-color: var(--border); }
+.btn-danger:hover { border-color: var(--error); }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--action-text); }
+.btn-ghost:hover { background: var(--surface-2); }
+.btn-sm { padding: 4px 8px; font-size: var(--fs-sm); }
+.btn-block { width: 100%; }
+
+/* ==========================================================
+   STATUS TAGS (text only, no emoji)
+   ========================================================== */
+.tag {
+  display: inline-block; font-family: var(--mono); font-size: var(--fs-xs);
+  padding: 2px 6px; border-radius: var(--r1);
+  border: 1px solid var(--border); color: var(--muted); background: var(--bg);
+  white-space: nowrap;
+}
+.tag-ok { color: var(--ok-text); border-color: var(--ok); }
+.tag-error { color: var(--error); border-color: var(--error); }
+.tag-warn { color: var(--warn); border-color: var(--warn); }
+.tag-sync { color: var(--action-text); border-color: var(--action); }
+.tag-idle { color: var(--muted); }
+.tag-active { color: var(--text); border-color: var(--border-strong); }
+
+/* status dot (for live state only; a solid 6px square, never animated) */
+.dot { width: 6px; height: 6px; border-radius: 1px; display: inline-block; background: var(--muted); }
+.dot-ok { background: var(--ok-text); }
+.dot-error { background: var(--error); }
+
+/* ==========================================================
+   DIET / VEG MARKERS (CSS only, never emoji)
+   ========================================================== */
+.marker {
+  display: inline-grid; place-items: center;
+  width: 14px; height: 14px; border: 1.5px solid; border-radius: 2px; flex: none;
+}
+.marker::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.marker-veg { color: var(--veg); }
+.marker-egg { color: var(--egg); }
+.marker-nonveg { color: var(--nonveg); }
+
+/* ==========================================================
+   CARDS: RESTAURANT
+   ========================================================== */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r2); padding: var(--s3); }
+.card:hover { border-color: var(--border-strong); }
+.card-head { display: flex; justify-content: space-between; gap: var(--s2); align-items: baseline; }
+.card-title { font-size: var(--fs-md); font-weight: 600; }
+.card-meta { color: var(--muted); font-size: var(--fs-sm); margin-top: 2px; }
+.card-foot { display: flex; gap: var(--s2); align-items: center; margin-top: var(--s2); flex-wrap: wrap; }
+.rating { color: var(--ok-text); font-family: var(--mono); font-size: var(--fs-sm); }
+.price-band { color: var(--muted); font-family: var(--mono); font-size: var(--fs-sm); letter-spacing: .05em; }
+.eta { font-family: var(--mono); font-size: var(--fs-sm); color: var(--text); }
+
+/* ==========================================================
+   DISH ROW (menu and cart)
+   ========================================================== */
+.dish {
+  display: grid; grid-template-columns: 14px 1fr auto; gap: var(--s2) var(--s3);
+  align-items: start; padding: var(--s2) 0; border-bottom: 1px solid var(--border);
+}
+.dish:last-child { border-bottom: 0; }
+.dish-name { font-weight: 500; }
+.dish-meta { color: var(--muted); font-size: var(--fs-sm); margin-top: 2px; }
+.dish-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s1); }
+.dish-price { font-family: var(--mono); font-weight: 500; }
+.spice { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); letter-spacing: 1px; }
+.allergen { color: var(--warn); font-size: var(--fs-xs); font-family: var(--mono); }
+
+/* quantity stepper */
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: var(--r1); overflow: hidden; }
+.stepper button {
+  font: inherit; background: var(--surface-2); color: var(--text); border: 0;
+  width: 26px; height: 26px; cursor: pointer;
+}
+.stepper button:hover { background: var(--border); }
+.stepper button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--action-text); }
+.stepper span { min-width: 28px; text-align: center; font-family: var(--mono); }
+
+/* ==========================================================
+   CART (desktop panel and mobile sticky bar)
+   ========================================================== */
+.cart-line { display: flex; justify-content: space-between; gap: var(--s2); padding: 6px 0; border-bottom: 1px solid var(--border); }
+.cart-line:last-child { border-bottom: 0; }
+.cart-line .qty { color: var(--muted); font-family: var(--mono); }
+.cart-total { display: flex; justify-content: space-between; padding-top: var(--s2); font-weight: 600; }
+.cart-bar {
+  position: sticky; bottom: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s2);
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  border-radius: var(--r2); padding: var(--s2) var(--s3);
+}
+.cart-bar .summary { font-family: var(--mono); font-size: var(--fs-sm); }
+
+/* ==========================================================
+   PREVIEW CARD (the confirmation step)
+   ========================================================== */
+.preview { border: 1px solid var(--border-strong); border-radius: var(--r2); background: var(--surface); }
+.preview-head { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.preview-body { padding: var(--s3); }
+.preview-foot { padding: var(--s2) var(--s3); border-top: 1px solid var(--border); display: flex; gap: var(--s2); justify-content: flex-end; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px var(--s3); font-size: var(--fs-sm); }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; font-family: var(--mono); }
+
+/* ==========================================================
+   CHAT MESSAGES
+   ========================================================== */
+.chat { display: flex; flex-direction: column; gap: var(--s3); max-width: 560px; }
+.msg { padding: var(--s2) var(--s3); border-radius: var(--r2); max-width: 88%; line-height: var(--lh); }
+.msg-user { align-self: flex-end; background: var(--surface-2); border: 1px solid var(--border); }
+.msg-agent { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); }
+.msg-label { font-family: var(--mono); font-size: var(--fs-xs); color: var(--muted); margin-bottom: 2px; }
+
+/* ==========================================================
+   TOOL TRACE (collapsible row under each agent message)
+   ========================================================== */
+.trace { border: 1px solid var(--border); border-radius: var(--r1); background: var(--bg); font-size: var(--fs-sm); }
+.trace-row { display: grid; grid-template-columns: 1fr auto auto; gap: var(--s2); align-items: center; padding: 6px var(--s2); cursor: pointer; }
+.trace-row + .trace-row { border-top: 1px solid var(--border); }
+.trace-name { font-family: var(--mono); }
+.trace-args { color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); grid-column: 1 / -1; padding-top: 2px; }
+.trace-time { color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); }
+
+/* ==========================================================
+   FORM FIELDS
+   ========================================================== */
+.field { display: flex; flex-direction: column; gap: 4px; }
+.label { font-size: var(--fs-sm); color: var(--muted); }
+.input, .select {
+  font: inherit; font-size: var(--fs-base);
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--r1);
+  padding: 6px 10px; min-height: 32px;
+  transition: border-color var(--motion);
+}
+.input::placeholder { color: var(--muted); }
+.input:hover, .select:hover { border-color: var(--border-strong); }
+.input:focus-visible, .select:focus-visible { outline: none; box-shadow: var(--focus); }
+.input[aria-invalid="true"] { border-color: var(--error); }
+.help { font-size: var(--fs-xs); color: var(--muted); }
+.help-error { font-size: var(--fs-xs); color: var(--error); }
+.chip {
+  font: inherit; font-size: var(--fs-sm); padding: 4px 8px; border-radius: var(--r1);
+  border: 1px solid var(--border); background: var(--bg); color: var(--muted); cursor: pointer;
+}
+.chip[aria-pressed="true"] { color: var(--text); border-color: var(--action); background: var(--surface-2); }
+
+/* ==========================================================
+   NOTICES (no icon, left rule and a text tag)
+   ========================================================== */
+.notice { border: 1px solid var(--border); border-left: 3px solid var(--action); border-radius: var(--r1); padding: var(--s2) var(--s3); background: var(--surface); font-size: var(--fs-sm); }
+.notice-warn { border-left-color: var(--warn); }
+.notice-error { border-left-color: var(--error); }
+.notice-ok { border-left-color: var(--ok); }
+.notice strong { font-family: var(--mono); font-weight: 500; font-size: var(--fs-xs); margin-right: 6px; }
+.notice-warn strong { color: var(--warn); }
+.notice-error strong { color: var(--error); }
+.notice-ok strong { color: var(--ok-text); }
+.notice-info strong { color: var(--action-text); }
+
+/* ==========================================================
+   ORDER STEPS (track_order)
+   ========================================================== */
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s1); font-family: var(--mono); font-size: var(--fs-xs); }
+.step { border-top: 2px solid var(--border); padding-top: var(--s1); color: var(--muted); }
+.step-done { border-top-color: var(--ok); color: var(--ok-text); }
+.step-current { border-top-color: var(--action); color: var(--text); }
+
+/* ==========================================================
+   LAYOUT SHELL
+   ========================================================== */
+.shell { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.3fr) minmax(260px, 1fr); gap: var(--s3); align-items: start; }
+.pane { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r2); padding: var(--s3); min-width: 0; }
+.pane-title { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: var(--s2); font-family: var(--mono); }
+.focus-demo { outline: none; box-shadow: var(--focus); border-radius: var(--r1); display: inline-block; }
+
+/* ==========================================================
+   MOTION
+   ========================================================== */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ==========================================================
+   RESPONSIVE
+   ========================================================== */
+@media (max-width: 1023px) { .shell { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 767px) {
+  .shell { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: repeat(3, 1fr); }
+  body { padding: var(--s3); }
+}
+</style>
+</head>
+<body>
+
+<header style="margin-bottom: var(--s4);">
+  <div class="row" style="justify-content: space-between;">
+    <h1>Twiggy Genie Style Guide</h1>
+    <span class="tag tag-ok">[OK] v1.0</span>
+  </div>
+  <p class="muted" style="margin-top: var(--s2);">
+    Implementation reference for coding agents. Build <code>src/ui/style.css</code> and the components in <code>src/ui/</code> to match this page. Where this page and <code>docs/UI_RULES.md</code> disagree, <code>UI_RULES.md</code> wins and this page must be corrected.
+  </p>
+</header>
+
+<!-- ============================================================ -->
+<section>
+  <h2>1. Principles</h2>
+  <div class="stack">
+    <p>1. <strong>Dense and calm.</strong> Compact spacing, one typeface, no decorative motion.</p>
+    <p>2. <strong>Text labels over icons.</strong> Status uses bracketed tags such as <code>[OK]</code>. No emoji anywhere.</p>
+    <p>3. <strong>The server is the source of truth.</strong> Every total, ETA, and confirmation state shown in the UI comes from the API response. The UI never computes a price.</p>
+    <p>4. <strong>Every action is visible.</strong> Destructive actions have text labels, not icon-only buttons.</p>
+    <p>5. <strong>Mobile first.</strong> Design at 375px, then widen.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>2. Colour tokens</h2>
+  <p class="muted">Use these variables only. Fills and text colours are different tokens on purpose: green and blue text fail contrast at small sizes on the dark background, so text uses the lighter variants.</p>
+  <table>
+    <thead><tr><th>Token</th><th>Value</th><th>Swatch</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td><code>--bg</code></td><td><code>#0f1117</code></td><td><span class="swatch"><i style="background:#0f1117"></i></span></td><td>Page background, input background</td></tr>
+      <tr><td><code>--surface</code></td><td><code>#161b22</code></td><td><span class="swatch"><i style="background:#161b22"></i></span></td><td>Cards, panes, messages from the agent</td></tr>
+      <tr><td><code>--surface-2</code></td><td><code>#1c2129</code></td><td><span class="swatch"><i style="background:#1c2129"></i></span></td><td>Raised items: user messages, cart bar, hover fills</td></tr>
+      <tr><td><code>--border</code></td><td><code>#30363d</code></td><td><span class="swatch"><i style="background:#30363d"></i></span></td><td>All 1px borders</td></tr>
+      <tr><td><code>--border-strong</code></td><td><code>#484f58</code></td><td><span class="swatch"><i style="background:#484f58"></i></span></td><td>Hover borders, preview card border</td></tr>
+      <tr><td><code>--text</code></td><td><code>#f0f6fc</code></td><td><span class="swatch"><i style="background:#f0f6fc"></i></span></td><td>Primary text</td></tr>
+      <tr><td><code>--muted</code></td><td><code>#8b949e</code></td><td><span class="swatch"><i style="background:#8b949e"></i></span></td><td>Secondary text, labels, meta. About 5.4:1 on surface</td></tr>
+      <tr><td><code>--action</code></td><td><code>#2f81f7</code></td><td><span class="swatch"><i style="background:#2f81f7"></i></span></td><td>Primary button fill, focus, info rule</td></tr>
+      <tr><td><code>--action-text</code></td><td><code>#58a6ff</code></td><td><span class="swatch"><i style="background:#58a6ff"></i></span></td><td>Links, focus ring, sync tags</td></tr>
+      <tr><td><code>--ok</code></td><td><code>#238636</code></td><td><span class="swatch"><i style="background:#238636"></i></span></td><td>Confirm button fill, success rule</td></tr>
+      <tr><td><code>--ok-text</code></td><td><code>#3fb950</code></td><td><span class="swatch"><i style="background:#3fb950"></i></span></td><td>Success tags, ratings, done steps</td></tr>
+      <tr><td><code>--error</code></td><td><code>#f85149</code></td><td><span class="swatch"><i style="background:#f85149"></i></span></td><td>Errors, destructive text, invalid inputs</td></tr>
+      <tr><td><code>--warn</code></td><td><code>#d29922</code></td><td><span class="swatch"><i style="background:#d29922"></i></span></td><td>Warnings, allergen notes, second confirmation</td></tr>
+      <tr><td><code>--veg</code></td><td><code>#2ea043</code></td><td><span class="swatch"><i style="background:#2ea043"></i></span></td><td>Veg marker only</td></tr>
+      <tr><td><code>--egg</code></td><td><code>#d4a72c</code></td><td><span class="swatch"><i style="background:#d4a72c"></i></span></td><td>Egg marker only</td></tr>
+      <tr><td><code>--nonveg</code></td><td><code>#a5532b</code></td><td><span class="swatch"><i style="background:#a5532b"></i></span></td><td>Non-veg marker only</td></tr>
+      <tr><td><code>--text-on-fill</code></td><td><code>#ffffff</code></td><td><span class="swatch"><i style="background:#ffffff"></i></span></td><td>Text on <code>--action</code> and <code>--ok</code> fills</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>3. Typography, spacing, shape</h2>
+  <div class="grid" style="grid-template-columns: 1fr 1fr; gap: var(--s3);">
+    <div class="demo">
+      <h3>Type scale</h3>
+      <div class="stack">
+        <div style="font-size: 18px; font-weight: 600;">Heading 18 / 600 (page title)</div>
+        <div style="font-size: 14px; font-weight: 600;">Title 14 / 600 (card name)</div>
+        <div style="font-size: 13px;">Body 13 / 400 (default)</div>
+        <div style="font-size: 12px; color: var(--muted);">Meta 12 / 400 (secondary)</div>
+        <div style="font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;">Label 11 / 400 (pane titles)</div>
+        <div class="mono">Mono 12: Rs values, ETA, IDs, tags</div>
+      </div>
+      <p class="help" style="margin-top: var(--s2);">Prices and times use <code>tabular-nums</code> so columns line up. Never go below 11px.</p>
+    </div>
+    <div class="demo">
+      <h3>Spacing and shape</h3>
+      <div class="stack">
+        <div class="row"><span class="tag">--s1 4px</span><span style="display:inline-block;width:4px;height:12px;background:var(--action)"></span></div>
+        <div class="row"><span class="tag">--s2 8px</span><span style="display:inline-block;width:8px;height:12px;background:var(--action)"></span></div>
+        <div class="row"><span class="tag">--s3 12px</span><span style="display:inline-block;width:12px;height:12px;background:var(--action)"></span></div>
+        <div class="row"><span class="tag">--s4 16px</span><span style="display:inline-block;width:16px;height:12px;background:var(--action)"></span></div>
+        <div class="row"><span class="tag">--r1 4px</span><span style="display:inline-block;width:40px;height:20px;border:1px solid var(--border);border-radius:4px"></span></div>
+        <div class="row"><span class="tag">--r2 6px</span><span style="display:inline-block;width:40px;height:20px;border:1px solid var(--border);border-radius:6px"></span></div>
+      </div>
+      <p class="help" style="margin-top: var(--s2);">Container padding is at most <code>--s4</code>. Gaps are <code>--s2</code> or <code>--s3</code>. Borders are 1px.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>4. Buttons</h2>
+  <div class="demo stack">
+    <div class="row">
+      <button class="btn btn-primary">Add to cart</button>
+      <button class="btn btn-confirm">Place order</button>
+      <button class="btn">Edit</button>
+      <button class="btn btn-danger">Remove</button>
+      <button class="btn btn-ghost">View menu</button>
+      <button class="btn" disabled>Disabled</button>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary btn-sm">Add</button>
+      <button class="btn btn-sm">Cancel</button>
+      <span class="focus-demo"><button class="btn">Focused (keyboard)</button></span>
+    </div>
+    <p class="help">Rules: one <code>btn-primary</code> or <code>btn-confirm</code> per view. Only the confirm button on the preview card may use <code>btn-confirm</code>. Labels are verbs. Icon-only buttons are not allowed except the stepper <code>+</code> and <code>-</code>, which need an <code>aria-label</code>.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>5. Status tags and notices</h2>
+  <div class="demo stack">
+    <div class="row">
+      <span class="tag tag-ok">[OK]</span>
+      <span class="tag tag-error">[ERROR]</span>
+      <span class="tag tag-warn">[WARN]</span>
+      <span class="tag tag-sync">[SYNC]</span>
+      <span class="tag tag-active">Active</span>
+      <span class="tag tag-idle">Idle</span>
+    </div>
+    <div class="row">
+      <span class="dot dot-ok"></span><span class="muted">Order placed</span>
+      <span class="dot dot-error" style="margin-left: var(--s3);"></span><span class="muted">Payment declined</span>
+    </div>
+    <div class="notice notice-info"><strong>[INFO]</strong>Estimated delivery is based on average prep time.</div>
+    <div class="notice notice-warn"><strong>[WARN]</strong>Total is above Rs 2,000. A second confirmation is needed.</div>
+    <div class="notice notice-error"><strong>[ERROR]</strong>This preview has expired. Preview again to continue.</div>
+    <div class="notice notice-ok"><strong>[OK]</strong>Order placed. Estimated arrival in 32 min.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>6. Restaurant card</h2>
+  <div class="grid" style="grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Chaat Hub 1</span>
+        <span class="tag tag-ok">Open</span>
+      </div>
+      <div class="card-meta">South Indian, Bengaluru</div>
+      <div class="card-foot">
+        <span class="rating">4.7</span>
+        <span class="price-band">Rs Rs</span>
+        <span class="eta">~28 min</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Spice Route</span>
+        <span class="tag tag-idle">Closed</span>
+      </div>
+      <div class="card-meta">North Indian, Delhi</div>
+      <div class="card-foot">
+        <span class="rating">4.2</span>
+        <span class="price-band">Rs Rs Rs</span>
+        <span class="muted" style="font-size: var(--fs-sm);">Opens 11:00</span>
+      </div>
+    </div>
+  </div>
+  <p class="help" style="margin-top: var(--s2);">Card rules: name is the only title. Closed restaurants show a tag and stay visible, with the ordering action disabled. The ETA is labelled "~" when it is an estimate from search. The price band shows the Rs symbol 1 to 4 times.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>7. Dish row</h2>
+  <div class="demo" style="max-width: 560px;">
+    <div class="dish">
+      <span class="marker marker-veg" role="img" aria-label="Veg"></span>
+      <div>
+        <div class="dish-name">Paneer tikka wrap</div>
+        <div class="dish-meta">Rating 4.5 · Prep 18 min · <span class="spice">SPICE 3/5</span></div>
+      </div>
+      <div class="dish-side">
+        <span class="dish-price">Rs 189</span>
+        <button class="btn btn-primary btn-sm">Add</button>
+      </div>
+    </div>
+    <div class="dish">
+      <span class="marker marker-nonveg" role="img" aria-label="Non-veg"></span>
+      <div>
+        <div class="dish-name">Chicken biryani</div>
+        <div class="dish-meta">Rating 4.6 · Prep 25 min · <span class="spice">SPICE 4/5</span></div>
+        <div class="allergen">[WARN] contains: nut, dairy</div>
+      </div>
+      <div class="dish-side">
+        <span class="dish-price">Rs 260</span>
+        <span class="stepper" role="group" aria-label="Quantity">
+          <button aria-label="Decrease quantity">-</button>
+          <span>2</span>
+          <button aria-label="Increase quantity">+</button>
+        </span>
+      </div>
+    </div>
+    <div class="dish">
+      <span class="marker marker-egg" role="img" aria-label="Egg"></span>
+      <div>
+        <div class="dish-name">Egg bhurji pav</div>
+        <div class="dish-meta">Rating 4.3 · Prep 12 min · <span class="spice">SPICE 2/5</span></div>
+      </div>
+      <div class="dish-side">
+        <span class="dish-price">Rs 120</span>
+        <button class="btn btn-primary btn-sm">Add</button>
+      </div>
+    </div>
+  </div>
+  <p class="help" style="margin-top: var(--s2);">Rules: the diet marker is always shown first and uses <code>role="img"</code> with an <code>aria-label</code>. Markers are drawn in CSS, not emoji. Allergen warnings use <code>--warn</code> and the <code>[WARN]</code> prefix. Prices are rupees with <code>tabular-nums</code>. Dishes the user cannot order (allergen or diet conflict) are not shown in the add list. They appear only in a "hidden by your profile" count.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>8. Cart</h2>
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s3);">
+    <div class="pane">
+      <div class="pane-title">Cart panel (desktop)</div>
+      <div class="cart-line"><span>Paneer tikka wrap</span><span class="qty">x2</span><span>Rs 378</span></div>
+      <div class="cart-line"><span>Masala chai</span><span class="qty">x1</span><span>Rs 40</span></div>
+      <div class="cart-total"><span>Total</span><span>Rs 418</span></div>
+      <p class="help" style="margin-top: var(--s2);">From Chaat Hub 1 · <span class="tag tag-sync">[SYNC]</span></p>
+    </div>
+    <div class="pane">
+      <div class="pane-title">Cart bar (mobile, sticky bottom)</div>
+      <div class="cart-bar">
+        <span class="summary">2 items · Rs 418</span>
+        <button class="btn btn-primary btn-sm">Review</button>
+      </div>
+      <p class="help" style="margin-top: var(--s2);">Shown only when the cart has items. It never covers the last chat message: add bottom padding equal to its height to the chat list.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>9. Preview card (confirmation)</h2>
+  <p class="muted">This is the most important component. It is the only place the user can say yes to an order. The confirm button sends the <code>confirmationId</code> from the preview response and nothing else.</p>
+  <div class="preview" style="max-width: 420px;">
+    <div class="preview-head">
+      <span style="font-weight: 600;">Order preview</span>
+      <span class="tag tag-sync">[SYNC] Expires in 4:32</span>
+    </div>
+    <div class="preview-body">
+      <dl class="kv" style="margin: 0 0 var(--s3);">
+        <dt>Restaurant</dt><dd>Chaat Hub 1</dd>
+        <dt>Items</dt><dd>3</dd>
+        <dt>Subtotal</dt><dd>Rs 418</dd>
+        <dt>Delivery ETA</dt><dd>32 min</dd>
+      </dl>
+      <div class="cart-total" style="border-top: 1px solid var(--border);"><span>Total</span><span>Rs 418</span></div>
+      <div class="notice notice-warn" style="margin-top: var(--s3);"><strong>[WARN]</strong>Above Rs 2,000 needs a second confirmation. Shown only when the server sets the flag.</div>
+    </div>
+    <div class="preview-foot">
+      <button class="btn">Edit cart</button>
+      <button class="btn btn-confirm">Yes, place order</button>
+    </div>
+  </div>
+  <div class="notice notice-error" style="max-width: 420px; margin-top: var(--s3);"><strong>[ERROR]</strong>CART_CHANGED. The cart was edited after this preview. Preview again.</div>
+  <p class="help" style="margin-top: var(--s2);">Rules: the confirm label names the action in words ("Yes, place order"). When the token expires, the card switches to the expired state and the confirm button is disabled. The UI must never place an order without a visible preview on screen.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>10. Chat messages and tool trace</h2>
+  <div class="demo">
+    <div class="chat">
+      <div class="msg msg-user">
+        <div class="msg-label">You</div>
+        Order something spicy under Rs 300, no peanuts, I'm vegetarian.
+      </div>
+      <div class="msg msg-agent">
+        <div class="msg-label">Genie</div>
+        Found 3 veg options near you under Rs 300. Which one would you like?
+        <div class="trace" style="margin-top: var(--s2);">
+          <div class="trace-row" tabindex="0" role="button" aria-expanded="false">
+            <span class="trace-name">search_restaurants</span>
+            <span class="tag tag-ok">[OK]</span>
+            <span class="trace-time">412 ms</span>
+            <span class="trace-args">city=Bengaluru, vegOnly=true, maxPriceRupees=300</span>
+          </div>
+          <div class="trace-row" tabindex="0" role="button" aria-expanded="false">
+            <span class="trace-name">get_menu</span>
+            <span class="tag tag-error">[ERROR]</span>
+            <span class="trace-time">88 ms</span>
+            <span class="trace-args">restaurantId=R014 · retryable: false</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="help" style="margin-top: var(--s2);">Rules: each agent message has a trace below it, collapsed by default. A trace row is a button, so it can be opened with the keyboard. Argument summaries are short and never show tokens, password hashes, or full prompts. The chat region uses <code>aria-live="polite"</code>. Streaming text appears as it arrives. No typing animation.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>11. Order tracking</h2>
+  <div class="demo stack">
+    <div class="steps">
+      <div class="step step-done">PLACED</div>
+      <div class="step step-done">ACCEPTED</div>
+      <div class="step step-current">PREPARING</div>
+      <div class="step">OUT FOR DELIVERY</div>
+      <div class="step">DELIVERED</div>
+    </div>
+    <div class="row" style="justify-content: space-between;">
+      <span class="muted">Order #A7F2 · Chaat Hub 1</span>
+      <span class="eta">ETA 14 min</span>
+    </div>
+  </div>
+  <p class="help" style="margin-top: var(--s2);">Rules: the current step is shown in text, and the steps never rely on colour alone. The step names come from the server's status enum. The label for <code>OUT_FOR_DELIVERY</code> is "OUT FOR DELIVERY". Use the Cancel button only while the order is PLACED or ACCEPTED.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>12. Form fields and chips</h2>
+  <div class="demo grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+    <div class="field">
+      <label class="label" for="city">City</label>
+      <select id="city" class="select">
+        <option>Bengaluru</option><option>Mumbai</option><option>Delhi</option>
+        <option>Hyderabad</option><option>Chennai</option><option>Pune</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="label" for="budget">Budget (Rs)</label>
+      <input id="budget" class="input" value="300" inputmode="numeric">
+      <span class="help">Used as the default for this order.</span>
+    </div>
+    <div class="field">
+      <label class="label" for="pw">Password</label>
+      <input id="pw" class="input" aria-invalid="true" aria-describedby="pwerr" value="short">
+      <span id="pwerr" class="help-error">[ERROR] Use at least 8 characters.</span>
+    </div>
+  </div>
+  <div class="row" style="margin-top: var(--s3);">
+    <span class="label" style="margin-right: var(--s1);">Filters</span>
+    <button class="chip" aria-pressed="true">Veg</button>
+    <button class="chip" aria-pressed="false">Under Rs 300</button>
+    <button class="chip" aria-pressed="true">4.0+</button>
+    <button class="chip" aria-pressed="false">Open now</button>
+  </div>
+  <p class="help" style="margin-top: var(--s2);">Rules: every input has a visible label. Errors appear under the field, linked with <code>aria-describedby</code>, and the field gets <code>aria-invalid</code>. Chips use <code>aria-pressed</code>. Placeholders are not labels.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>13. Layout shell</h2>
+  <div class="demo">
+    <div class="shell">
+      <div class="pane"><div class="pane-title">Chat</div><span class="muted">Messages, trace, input</span></div>
+      <div class="pane"><div class="pane-title">Results</div><span class="muted">Restaurants and menus</span></div>
+      <div class="pane"><div class="pane-title">Cart</div><span class="muted">Cart, preview, orders</span></div>
+    </div>
+  </div>
+  <table style="margin-top: var(--s3);">
+    <thead><tr><th>Breakpoint</th><th>Layout</th><th>Behaviour</th></tr></thead>
+    <tbody>
+      <tr><td><code>&lt; 768px</code></td><td>One column</td><td>Chat is full screen. Results and cart open as sheets from the cart bar.</td></tr>
+      <tr><td><code>768 to 1023px</code></td><td>Two columns</td><td>Chat left, results right. Cart opens as a sheet.</td></tr>
+      <tr><td><code>1024px and up</code></td><td>Three columns</td><td>Chat, results, cart are visible together. The cart pane is sticky.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>14. Accessibility</h2>
+  <table>
+    <thead><tr><th>Requirement</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>Contrast</td><td>Body text at least 4.5:1. Large text at least 3:1. Check <code>--muted</code> on <code>--surface</code> and <code>--surface-2</code>.</td></tr>
+      <tr><td>Focus</td><td>Every interactive element shows the <code>--focus</code> ring on <code>:focus-visible</code>. Never remove focus without replacing it.</td></tr>
+      <tr><td>Colour</td><td>Status is never shown by colour alone. Pair colour with a text tag.</td></tr>
+      <tr><td>Keyboard</td><td>All actions reachable with Tab. Trace rows and chips respond to Enter and Space.</td></tr>
+      <tr><td>Live regions</td><td>Chat uses <code>aria-live="polite"</code>. Errors that block an order use <code>role="alert"</code>.</td></tr>
+      <tr><td>Targets</td><td>Touch targets at least 32px tall on mobile. Stepper buttons are 26px on desktop and 32px below 768px.</td></tr>
+      <tr><td>Language</td><td>Set <code>lang="en"</code>. Prices read as rupees ("Rs 189").</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>15. Motion</h2>
+  <p>Only <code>--motion</code> (100ms) transitions on colour, border, and background. No bounce, no slide, no fade-in on messages. Honour <code>prefers-reduced-motion</code> (already in the stylesheet). The order-status dot is static. Do not animate it.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>16. Do and do not</h2>
+  <table>
+    <thead><tr><th>Do</th><th>Do not</th></tr></thead>
+    <tbody>
+      <tr><td>Use <code>var(--token)</code> everywhere</td><td>Write hex values in components</td></tr>
+      <tr><td>Use the <code>[OK]</code>, <code>[ERROR]</code>, <code>[WARN]</code>, <code>[SYNC]</code> tags</td><td>Use emoji, or any symbol font, for status</td></tr>
+      <tr><td>Show totals and ETAs exactly as the server returned them</td><td>Recalculate prices or ETAs in the browser</td></tr>
+      <tr><td>Keep one primary action per view</td><td>Put two confirm-style buttons side by side</td></tr>
+      <tr><td>Use 1px borders and 4px to 6px radii</td><td>Use shadows, gradients, or rounded pills</td></tr>
+      <tr><td>Use system and Inter fonts</td><td>Load web fonts or icon fonts from external hosts</td></tr>
+      <tr><td>Show the preview before any order action</td><td>Place an order from chat text alone</td></tr>
+      <tr><td>Render restaurant descriptions as plain text</td><td>Render HTML or Markdown from restaurant or dish text</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>17. Class reference (contract for src/ui/style.css)</h2>
+  <p class="muted">These class names must exist in the stylesheet. Components use only these names, so the agent can verify coverage by searching for each one.</p>
+  <table>
+    <thead><tr><th>Group</th><th>Classes</th></tr></thead>
+    <tbody>
+      <tr><td>Buttons</td><td><code>btn</code>, <code>btn-primary</code>, <code>btn-confirm</code>, <code>btn-danger</code>, <code>btn-ghost</code>, <code>btn-sm</code>, <code>btn-block</code></td></tr>
+      <tr><td>Tags</td><td><code>tag</code>, <code>tag-ok</code>, <code>tag-error</code>, <code>tag-warn</code>, <code>tag-sync</code>, <code>tag-idle</code>, <code>tag-active</code></td></tr>
+      <tr><td>Dots</td><td><code>dot</code>, <code>dot-ok</code>, <code>dot-error</code></td></tr>
+      <tr><td>Markers</td><td><code>marker</code>, <code>marker-veg</code>, <code>marker-egg</code>, <code>marker-nonveg</code></td></tr>
+      <tr><td>Cards</td><td><code>card</code>, <code>card-head</code>, <code>card-title</code>, <code>card-meta</code>, <code>card-foot</code>, <code>rating</code>, <code>price-band</code>, <code>eta</code></td></tr>
+      <tr><td>Dish</td><td><code>dish</code>, <code>dish-name</code>, <code>dish-meta</code>, <code>dish-side</code>, <code>dish-price</code>, <code>spice</code>, <code>allergen</code>, <code>stepper</code></td></tr>
+      <tr><td>Cart</td><td><code>cart-line</code>, <code>cart-total</code>, <code>cart-bar</code>, <code>summary</code>, <code>qty</code></td></tr>
+      <tr><td>Preview</td><td><code>preview</code>, <code>preview-head</code>, <code>preview-body</code>, <code>preview-foot</code>, <code>kv</code></td></tr>
+      <tr><td>Chat</td><td><code>chat</code>, <code>msg</code>, <code>msg-user</code>, <code>msg-agent</code>, <code>msg-label</code></td></tr>
+      <tr><td>Trace</td><td><code>trace</code>, <code>trace-row</code>, <code>trace-name</code>, <code>trace-args</code>, <code>trace-time</code></td></tr>
+      <tr><td>Forms</td><td><code>field</code>, <code>label</code>, <code>input</code>, <code>select</code>, <code>help</code>, <code>help-error</code>, <code>chip</code></td></tr>
+      <tr><td>Notices</td><td><code>notice</code>, <code>notice-info</code>, <code>notice-warn</code>, <code>notice-error</code>, <code>notice-ok</code></td></tr>
+      <tr><td>Tracking</td><td><code>steps</code>, <code>step</code>, <code>step-done</code>, <code>step-current</code></td></tr>
+      <tr><td>Layout</td><td><code>shell</code>, <code>pane</code>, <code>pane-title</code>, <code>row</code>, <code>stack</code>, <code>grid</code>, <code>demo</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>18. Agent checklist</h2>
+  <div class="stack">
+    <p>1. Copy the token block in this file into <code>src/ui/style.css</code> unchanged, then add only the rules this page shows.</p>
+    <p>2. Build each component from the class reference in section 17. Run a search for every class name to confirm it exists.</p>
+    <p>3. Search the UI source for hex values, emoji ranges, and <code>localStorage</code>. Any match is a failure.</p>
+    <p>4. Confirm the preview card is the only place with <code>btn-confirm</code> that places an order.</p>
+    <p>5. Confirm dish and restaurant text is inserted with <code>textContent</code>, never <code>innerHTML</code>.</p>
+    <p>6. Check the layout at 375px, 768px, and 1280px. Check the cart bar does not hide the chat input.</p>
+    <p>7. Report any deviation from this page in <code>docs/DECISIONS.md</code>, with the reason.</p>
+  </div>
+</section>
+
+</body>
+</html>
